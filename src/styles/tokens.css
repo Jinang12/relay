@@ -1,0 +1,39 @@
+:root {
+  --color-canvas: #f6f7f7;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #eceef0;
+  --color-ink: #111416;
+  --color-muted: #636b73;
+  --color-line: #e3e6e8;
+  --color-accent: #2b4bf2;
+  --color-accent-ink: #ffffff;
+  --color-danger: #b42318;
+  --color-danger-surface: #fef3f2;
+  --color-success: #067647;
+  --color-success-surface: #ecfdf3;
+  --color-warning: #b54708;
+  --color-warning-surface: #fffaeb;
+  --shadow-overlay: 0 8px 24px -4px rgb(17 20 22 / 0.12), 0 2px 6px -1px rgb(17 20 22 / 0.06);
+  --radius-control: 6px;
+  --radius-bubble: 14px;
+  --font-sans: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.dark {
+  --color-canvas: #0d0f11;
+  --color-surface: #15181b;
+  --color-surface-subtle: #1c2024;
+  --color-ink: #eceef0;
+  --color-muted: #9199a1;
+  --color-line: #25292e;
+  --color-accent: #7389ff;
+  --color-accent-ink: #0d0f11;
+  --color-danger: #f97066;
+  --color-danger-surface: #2b1414;
+  --color-success: #47cd89;
+  --color-success-surface: #0f2419;
+  --color-warning: #f79009;
+  --color-warning-surface: #291d0d;
+  --shadow-overlay: 0 12px 32px -4px rgb(0 0 0 / 0.45), 0 2px 8px -1px rgb(0 0 0 / 0.3);
+}
