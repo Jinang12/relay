@@ -61,6 +61,29 @@ describe('outsider and removed member isolation across tables, storage, and real
       uploadedPaths,
     );
 
+    const rejectPlainPng = await alice.client.storage
+      .from('attachments')
+      .upload(`${convId}/${alice.id}/plain.png`, pngBytes, { contentType: 'image/png' });
+    expect(rejectPlainPng.error).not.toBeNull();
+
+    const rejectOversizedRow = await alice.client.from('attachments').insert({
+      message_id: messageId,
+      storage_path: `${convId}/${alice.id}/too-big.bin`,
+      size_bytes: 10551297,
+      iv: 'iv_big',
+      mime_type: 'application/octet-stream',
+    });
+    expect(rejectOversizedRow.error).not.toBeNull();
+
+    const avatarPath = `${alice.id}/avatar.png`;
+    const avatarUpload = await alice.client.storage
+      .from('avatars')
+      .upload(avatarPath, new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), {
+        contentType: 'image/png',
+      });
+    expect(avatarUpload.error).toBeNull();
+    await admin.storage.from('avatars').remove([avatarPath]);
+
     expect(
       (await bob.client.from('messages').select('id').eq('conversation_id', convId)).data,
     ).toHaveLength(1);
@@ -101,7 +124,9 @@ describe('outsider and removed member isolation across tables, storage, and real
       (
         await charlie.client.storage
           .from('attachments')
-          .upload(`${convId}/${charlie.id}/x.png`, pngBytes, { contentType: 'image/png' })
+          .upload(`${convId}/${charlie.id}/x.bin`, pngBytes, {
+            contentType: 'application/octet-stream',
+          })
       ).error,
     ).not.toBeNull();
     expect(await subscribePrivateChannel(charlie.client, `conversation:${convId}`)).toBe(
@@ -145,7 +170,9 @@ describe('outsider and removed member isolation across tables, storage, and real
       (
         await bob.client.storage
           .from('attachments')
-          .upload(`${convId}/${bob.id}/late.png`, pngBytes, { contentType: 'image/png' })
+          .upload(`${convId}/${bob.id}/late.bin`, pngBytes, {
+            contentType: 'application/octet-stream',
+          })
       ).error,
     ).not.toBeNull();
     expect(await subscribePrivateChannel(bob.client, `conversation:${convId}`)).toBe(

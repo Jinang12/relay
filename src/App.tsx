@@ -6,6 +6,16 @@ import { AppHome } from '@/components/AppHome';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ToastViewport } from '@/components/ui/Toast';
 import { TooltipProvider } from '@/components/ui/Tooltip';
+import { AuthScreen } from '@/features/auth/components/AuthScreen';
+import {
+  PublicAuthRoute,
+  RequireAppAccess,
+  RequireOnboardingAccess,
+} from '@/features/auth/components/RouteGuards';
+import { UpdatePasswordPage } from '@/features/auth/components/UpdatePasswordPage';
+import { AccountSettingsPage } from '@/features/profile/components/AccountSettingsPage';
+import { OnboardingPage } from '@/features/profile/components/OnboardingPage';
+import { ProfileSettingsPage } from '@/features/profile/components/ProfileSettingsPage';
 
 const LazyKitPage = import.meta.env.DEV
   ? lazy(() =>
@@ -43,7 +53,47 @@ export function App() {
         <TooltipProvider>
           <BrowserRouter>
             <Routes>
-              <Route path="/" element={<AppHome />} />
+              <Route
+                path="/auth"
+                element={
+                  <PublicAuthRoute>
+                    <AuthScreen />
+                  </PublicAuthRoute>
+                }
+              />
+              <Route path="/auth/update-password" element={<UpdatePasswordPage />} />
+              <Route
+                path="/onboarding"
+                element={
+                  <RequireOnboardingAccess>
+                    <OnboardingPage />
+                  </RequireOnboardingAccess>
+                }
+              />
+              <Route
+                path="/"
+                element={
+                  <RequireAppAccess>
+                    <AppHome />
+                  </RequireAppAccess>
+                }
+              />
+              <Route
+                path="/settings/profile"
+                element={
+                  <RequireAppAccess>
+                    <ProfileSettingsPage />
+                  </RequireAppAccess>
+                }
+              />
+              <Route
+                path="/settings/account"
+                element={
+                  <RequireAppAccess>
+                    <AccountSettingsPage />
+                  </RequireAppAccess>
+                }
+              />
               {LazyKitPage && (
                 <Route
                   path="/kit"

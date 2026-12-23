@@ -35,8 +35,8 @@ function getInitials(name: string): string {
 }
 
 export function Avatar({ name, src, size = 'md', presence, className }: AvatarProps) {
-  const [imageError, setImageError] = useState(false);
-  const showImage = Boolean(src && !imageError);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(src && failedSrc !== src);
 
   return (
     <span className={cn('relative inline-flex shrink-0 select-none', className)}>
@@ -51,7 +51,7 @@ export function Avatar({ name, src, size = 'md', presence, className }: AvatarPr
             src={src}
             alt={name}
             onError={() => {
-              setImageError(true);
+              setFailedSrc(src ?? null);
             }}
             className="h-full w-full object-cover"
           />

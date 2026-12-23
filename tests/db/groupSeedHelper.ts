@@ -26,12 +26,14 @@ export async function seedGroupWithAttachmentAndReaction(
   }
   const convId = groupRes.data;
 
-  const storagePath = `${convId}/${alice.id}/${crypto.randomUUID()}.png`;
+  const storagePath = `${convId}/${alice.id}/${crypto.randomUUID()}.bin`;
   uploadedPaths.push(storagePath);
-  const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  const uploadRes = await alice.client.storage.from('attachments').upload(storagePath, pngBytes, {
-    contentType: 'image/png',
-  });
+  const encryptedBytes = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+  const uploadRes = await alice.client.storage
+    .from('attachments')
+    .upload(storagePath, encryptedBytes, {
+      contentType: 'application/octet-stream',
+    });
   if (uploadRes.error) {
     throw new Error(`upload failed: ${uploadRes.error.message}`);
   }
@@ -57,7 +59,7 @@ export async function seedGroupWithAttachmentAndReaction(
   const attachRes = await alice.client.from('attachments').insert({
     message_id: messageId,
     storage_path: storagePath,
-    size_bytes: pngBytes.byteLength,
+    size_bytes: encryptedBytes.byteLength,
     iv: 'iv_att1',
     mime_type: 'image/png',
   });
@@ -74,5 +76,5 @@ export async function seedGroupWithAttachmentAndReaction(
     throw new Error(`reaction insert failed: ${reactRes.error.message}`);
   }
 
-  return { convId, messageId, storagePath, pngBytes };
+  return { convId, messageId, storagePath, pngBytes: encryptedBytes };
 }
