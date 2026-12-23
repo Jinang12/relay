@@ -10,9 +10,26 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
     globals: true,
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'dom',
+          environment: 'jsdom',
+          setupFiles: ['./src/test/setup.ts'],
+          include: ['src/**/*.test.tsx', 'src/features/**/*.test.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'crypto',
+          environment: 'node',
+          testTimeout: 15000,
+          include: ['src/lib/crypto/**/*.test.ts'],
+        },
+      },
+    ],
   },
 });

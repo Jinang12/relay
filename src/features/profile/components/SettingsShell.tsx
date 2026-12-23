@@ -1,4 +1,4 @@
-import { ArrowLeft, Moon, Shield, Sun, User, WifiOff } from 'lucide-react';
+import { ArrowLeft, Lock, Moon, Shield, Sun, User, WifiOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -13,6 +13,7 @@ export function SettingsShell({ title, children }: { title: string; children: Re
 
   const isProfile = location.pathname === '/settings/profile';
   const isAccount = location.pathname === '/settings/account';
+  const isPrivacy = location.pathname === '/settings/privacy';
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
@@ -24,7 +25,7 @@ export function SettingsShell({ title, children }: { title: string; children: Re
               className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[6px] border border-line bg-canvas px-3 text-[13px] leading-[18px] font-medium text-ink hover:bg-surface-subtle"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Relay</span>
+              <span>Chats</span>
             </Link>
             <h1 className="truncate text-[17px] leading-[24px] font-semibold text-ink">{title}</h1>
           </div>
@@ -63,6 +64,17 @@ export function SettingsShell({ title, children }: { title: string; children: Re
           >
             <Shield className="h-4 w-4" aria-hidden="true" />
             <span>Account</span>
+          </Link>
+          <Link
+            to="/settings/privacy"
+            className={`inline-flex min-h-11 items-center gap-2 rounded-[6px] px-3 text-[13px] leading-[18px] font-medium ${
+              isPrivacy
+                ? 'bg-surface-subtle text-ink border border-line'
+                : 'text-muted hover:text-ink border border-transparent'
+            }`}
+          >
+            <Lock className="h-4 w-4" aria-hidden="true" />
+            <span>Privacy</span>
           </Link>
         </nav>
       </header>

@@ -1,9 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { AppHome } from '@/components/AppHome';
-import { Skeleton } from '@/components/ui/Skeleton';
 import { ToastViewport } from '@/components/ui/Toast';
 import { TooltipProvider } from '@/components/ui/Tooltip';
 import { AuthScreen } from '@/features/auth/components/AuthScreen';
@@ -13,26 +12,10 @@ import {
   RequireOnboardingAccess,
 } from '@/features/auth/components/RouteGuards';
 import { UpdatePasswordPage } from '@/features/auth/components/UpdatePasswordPage';
+import { PrivacySettingsPage } from '@/features/crypto/components/PrivacySettingsPage';
 import { AccountSettingsPage } from '@/features/profile/components/AccountSettingsPage';
 import { OnboardingPage } from '@/features/profile/components/OnboardingPage';
 import { ProfileSettingsPage } from '@/features/profile/components/ProfileSettingsPage';
-
-const LazyKitPage = import.meta.env.DEV
-  ? lazy(() =>
-      import('@/features/kit/components/KitPage').then((mod) => ({ default: mod.KitPage })),
-    )
-  : null;
-
-function KitFallback() {
-  return (
-    <div className="min-h-dvh bg-canvas p-6">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    </div>
-  );
-}
 
 export function App() {
   const [queryClient] = useState(
@@ -94,16 +77,14 @@ export function App() {
                   </RequireAppAccess>
                 }
               />
-              {LazyKitPage && (
-                <Route
-                  path="/kit"
-                  element={
-                    <Suspense fallback={<KitFallback />}>
-                      <LazyKitPage />
-                    </Suspense>
-                  }
-                />
-              )}
+              <Route
+                path="/settings/privacy"
+                element={
+                  <RequireAppAccess>
+                    <PrivacySettingsPage />
+                  </RequireAppAccess>
+                }
+              />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>

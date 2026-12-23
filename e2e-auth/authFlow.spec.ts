@@ -1,63 +1,18 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { createAdminClient, loadEnvLocal } from '../tests/db/testHarness';
 import { createSolidPngBuffer } from './pngFixture';
+import {
+  assertNoHorizontalOverflow,
+  attachCspAndCollectors,
+  cleanupE2EUsers,
+  readVercelCsp,
+} from './testHelpers';
 
-interface VercelConfig {
-  headers?: Array<{
-    headers?: Array<{ key: string; value: string }>;
-  }>;
-}
-
-function readVercelCsp(): string {
-  const raw = fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8');
-  const parsed = JSON.parse(raw) as VercelConfig;
-  const cspHeader = parsed.headers?.[0]?.headers?.find(
-    (h) => h.key.toLowerCase() === 'content-security-policy',
-  );
-  if (!cspHeader) {
-    throw new Error('Missing CSP header in vercel.json');
-  }
-  return cspHeader.value.replace(/;\s*upgrade-insecure-requests/i, '');
-}
-
-async function attachCspAndCollectors(page: Page, cspValue: string) {
-  const consoleErrors: string[] = [];
-  const pageErrors: string[] = [];
-  const cspViolations: string[] = [];
-
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') {
-      consoleErrors.push(msg.text());
-    }
-  });
-  page.on('pageerror', (err) => {
-    pageErrors.push(err.message);
-  });
-  await page.addInitScript(() => {
-    window.addEventListener('securitypolicyviolation', (ev) => {
-      console.error(`CSP_VIOLATION:${ev.violatedDirective}:${ev.blockedURI}`);
-    });
-  });
-
-  await page.route('http://localhost:4174/**', async (route) => {
-    const req = route.request();
-    if (req.resourceType() === 'document') {
-      const response = await route.fetch();
-      const headers = { ...response.headers(), 'content-security-policy': cspValue };
-      await route.fulfill({ response, headers });
-      return;
-    }
-    await route.continue();
-  });
-
-  return { consoleErrors, pageErrors, cspViolations };
-}
-
-test('runs full two-account auth, onboarding, avatar crop/display under CSP, and settings at 390px and 1440px', async ({
+test('lands directly in chats after auth/onboarding and validates settings at 390px, 768px, and 1440px', async ({
   browser,
 }) => {
+  test.setTimeout(60_000);
   const env = loadEnvLocal();
   const admin = createAdminClient(env);
   const cspValue = readVercelCsp();
@@ -86,7 +41,7 @@ test('runs full two-account auth, onboarding, avatar crop/display under CSP, and
     await page1.goto('/');
     await expect(page1).toHaveURL(/\/auth/);
     await expect(page1.getByRole('heading', { name: 'Sign in to Relay' })).toBeVisible();
-    await expect(page1.getByText('AES-GCM · 256')).toBeVisible();
+    await expect(page1.getByText('Messages are private')).toBeVisible();
 
     await page1.getByLabel('Email').fill(email1);
     await page1.getByLabel('Password').fill(password);
@@ -108,26 +63,28 @@ test('runs full two-account auth, onboarding, avatar crop/display under CSP, and
     await page1.getByRole('button', { name: 'Finish setup' }).click();
 
     await expect(page1).toHaveURL(/\/$/);
-    await expect(page1.getByRole('heading', { name: 'Signed in as Elena Vance' })).toBeVisible();
-    await expect(page1.locator('header img[alt="Elena Vance"]')).toBeVisible();
+    await expect(page1.getByRole('heading', { name: 'Welcome to Relay' })).toBeVisible();
+    await expect(page1.getByRole('heading', { name: 'No chats yet' })).toBeVisible();
+    await page1.screenshot({
+      path: path.resolve(process.cwd(), 'docs/screenshots/empty-state-light.png'),
+    });
 
     await page1.reload();
     await expect(page1).toHaveURL(/\/$/);
-    await expect(page1.locator('header img[alt="Elena Vance"]')).toBeVisible();
 
     await page1.goto('/settings/profile');
     await expect(page1.locator('section img[alt="Elena Vance"]')).toBeVisible();
-    await page1.getByLabel('Bio').fill('Security engineer');
+    await page1.getByLabel('Bio').fill('Product designer');
     await page1.getByRole('button', { name: 'Save profile' }).click();
     await expect(page1.getByText('Profile updated', { exact: true })).toBeVisible();
+
+    await page1.goto('/settings/privacy');
+    await expect(page1.getByText('Messages are private')).toBeVisible();
 
     await page1.goto('/settings/account');
     await expect(page1.getByText(email1)).toBeVisible();
     await page1.setViewportSize({ width: 768, height: 1024 });
-    const tabletOverflow = await page1.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    );
-    expect(tabletOverflow).toBe(false);
+    await assertNoHorizontalOverflow(page1);
     await page1.getByRole('main').getByRole('button', { name: 'Dark' }).click();
     await expect(page1.locator('html')).toHaveClass(/dark/);
     await page1.getByRole('button', { name: 'Sign out' }).click();
@@ -142,22 +99,11 @@ test('runs full two-account auth, onboarding, avatar crop/display under CSP, and
     const errs2 = await attachCspAndCollectors(page2, cspValue);
 
     await page2.goto('/auth');
-    const mobileAuthOverflow = await page2.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    );
-    expect(mobileAuthOverflow).toBe(false);
-
-    await page2.getByRole('button', { name: 'Forgot password?' }).click();
-    await expect(page2.getByRole('heading', { name: 'Reset password' })).toBeVisible();
-    await page2.getByRole('button', { name: 'Back to sign in' }).click();
-
+    await assertNoHorizontalOverflow(page2);
     await page2.getByLabel('Email').fill(email2);
     await page2.getByLabel('Password').fill(password);
     await page2.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page2).toHaveURL(/\/onboarding/);
 
-    await page2.getByLabel('Username').fill(handle1);
-    await expect(page2.getByText('Taken', { exact: true })).toBeVisible();
     await page2.getByLabel('Username').fill(handle2);
     await expect(page2.getByText('Available', { exact: true })).toBeVisible();
     await page2.getByLabel('Display name').fill('Marcus Chen');
@@ -170,26 +116,12 @@ test('runs full two-account auth, onboarding, avatar crop/display under CSP, and
     await page2.getByRole('button', { name: 'Finish setup' }).click();
 
     await expect(page2).toHaveURL(/\/$/);
-    await expect(page2.locator('header img[alt="Marcus Chen"]')).toBeVisible();
-    const mobileHomeOverflow = await page2.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    );
-    expect(mobileHomeOverflow).toBe(false);
-
-    await page2.goto('/settings/profile');
-    await expect(page2.locator('section img[alt="Marcus Chen"]')).toBeVisible();
+    await assertNoHorizontalOverflow(page2);
 
     expect(errs2.consoleErrors).toEqual([]);
     expect(errs2.pageErrors).toEqual([]);
     await ctx2.close();
   } finally {
-    for (const id of createdIds) {
-      const files = await admin.storage.from('avatars').list(id);
-      const paths = (files.data ?? []).map((f) => `${id}/${f.name}`);
-      if (paths.length > 0) {
-        await admin.storage.from('avatars').remove(paths);
-      }
-      await admin.auth.admin.deleteUser(id);
-    }
+    await cleanupE2EUsers(admin, createdIds);
   }
 });

@@ -1,0 +1,122 @@
+import { MessageSquare, User } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Link } from 'react-router';
+import { ChatSidebar } from '@/features/chat/components/ChatSidebar';
+import { ChatThread } from '@/features/chat/components/ChatThread';
+import type { ConversationSummary } from '@/features/chat/types/chatTypes';
+import type { UnlockedIdentity } from '@/lib/crypto/identity';
+
+export function MobileChatContainer({
+  conversations,
+  isLoading,
+  isError,
+  onRetry,
+  activeChat,
+  mobileView,
+  filter,
+  userId,
+  identity,
+  onFilterChange,
+  onSelectConversation,
+  onStartNewChat,
+  onBackToList,
+  onOpenDetails,
+  onRequirePassword,
+  onPeerOnlineChange,
+}: {
+  conversations: ConversationSummary[];
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  activeChat: ConversationSummary | null;
+  mobileView: 'list' | 'thread';
+  filter: string;
+  userId: string;
+  identity: UnlockedIdentity | null;
+  onFilterChange: (q: string) => void;
+  onSelectConversation: (id: string) => void;
+  onStartNewChat: () => void;
+  onBackToList: () => void;
+  onOpenDetails: () => void;
+  onRequirePassword: (onUnlocked?: () => void) => void;
+  onPeerOnlineChange: (online: boolean) => void;
+}) {
+  const showMobileList = mobileView === 'list' || !activeChat;
+  const showMobileThread = mobileView === 'thread' && Boolean(activeChat);
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <AnimatePresence mode="wait" initial={false}>
+        {showMobileList && (
+          <motion.div
+            key="mobile-list"
+            initial={{ opacity: 0, x: -24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -24 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <ChatSidebar
+              conversations={conversations}
+              isLoading={isLoading}
+              isError={isError}
+              onRetry={onRetry}
+              activeConversationId={activeChat?.conversationId ?? null}
+              isMobileLayout
+              filter={filter}
+              onFilterChange={onFilterChange}
+              onSelectConversation={onSelectConversation}
+              onStartNewChat={onStartNewChat}
+            />
+          </motion.div>
+        )}
+
+        {showMobileThread && activeChat && (
+          <motion.div
+            key={`mobile-thread-${activeChat.conversationId}`}
+            initial={{ opacity: 0, x: 32 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 32 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <ChatThread
+              key={activeChat.conversationId}
+              chat={activeChat}
+              myUserId={userId}
+              myIdentity={identity}
+              showBackButton
+              onBack={onBackToList}
+              onOpenDetails={onOpenDetails}
+              onRequirePassword={onRequirePassword}
+              onPeerOnlineChange={onPeerOnlineChange}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {showMobileList && (
+        <nav
+          aria-label="Mobile navigation"
+          className="grid grid-cols-2 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
+        >
+          <button
+            type="button"
+            onClick={onBackToList}
+            className="flex min-h-12 items-center justify-center gap-2 text-[13px] leading-[18px] font-semibold text-accent"
+          >
+            <MessageSquare className="h-4 w-4" aria-hidden="true" />
+            <span>Chats</span>
+          </button>
+          <Link
+            to="/settings/profile"
+            className="flex min-h-12 items-center justify-center gap-2 text-[13px] leading-[18px] font-medium text-muted hover:text-ink"
+          >
+            <User className="h-4 w-4" aria-hidden="true" />
+            <span>Profile</span>
+          </Link>
+        </nav>
+      )}
+    </div>
+  );
+}

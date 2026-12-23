@@ -1,13 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Inbox, Plus } from 'lucide-react';
-import { MotionConfig } from 'motion/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { DecryptText } from '@/components/ui/DecryptText';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
@@ -82,18 +80,6 @@ describe('UI primitives', () => {
     );
     expect(screen.getByText('Empty inbox')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
-  });
-
-  it('exposes plaintext to screen readers during DecryptText and skips animation for history', () => {
-    const { rerender } = render(
-      <MotionConfig reducedMotion="always">
-        <DecryptText text="Secret message" isLive />
-      </MotionConfig>,
-    );
-    expect(screen.getByText('Secret message')).toBeInTheDocument();
-
-    rerender(<DecryptText text="History message" isLive={false} />);
-    expect(screen.getByText('History message')).toBeInTheDocument();
   });
 
   it('opens and closes Dialog via keyboard and close button', async () => {

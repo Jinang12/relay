@@ -4,6 +4,7 @@ export type CoreTables = {
   conversation_members: {
     Row: {
       archived_at: string | null;
+      chat_theme: string;
       conversation_id: string;
       joined_at: string;
       last_delivered_message_id: number | null;
@@ -17,6 +18,7 @@ export type CoreTables = {
     ComputedFields: never;
     Insert: {
       archived_at?: string | null;
+      chat_theme?: string;
       conversation_id: string;
       joined_at?: string;
       last_delivered_message_id?: number | null;
@@ -29,6 +31,7 @@ export type CoreTables = {
     };
     Update: {
       archived_at?: string | null;
+      chat_theme?: string;
       conversation_id?: string;
       joined_at?: string;
       last_delivered_message_id?: number | null;

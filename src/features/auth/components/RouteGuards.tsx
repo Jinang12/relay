@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useHydrateIdentity } from '@/features/crypto/hooks/useCryptoIdentity';
 import { useMyProfile } from '@/features/profile/hooks/useProfile';
 import { mapProfileError } from '@/features/profile/types/profileTypes';
 
@@ -40,20 +41,14 @@ function FullScreenError({ message, onRetry }: { message: string; onRetry: () =>
 
 export function RequireAppAccess({ children }: { children: ReactNode }) {
   const auth = useAuth();
-  const profileQuery = useMyProfile(auth.user?.id ?? null);
+  const userId = auth.user?.id ?? null;
+  const profileQuery = useMyProfile(userId);
+  const hydrated = useHydrateIdentity(userId);
 
-  if (auth.isLoading) {
-    return <FullScreenLoading />;
-  }
-  if (auth.error) {
-    return <FullScreenError message={auth.error} onRetry={auth.retry} />;
-  }
-  if (!auth.user) {
-    return <Navigate to="/auth" replace />;
-  }
-  if (profileQuery.isLoading) {
-    return <FullScreenLoading />;
-  }
+  if (auth.isLoading) return <FullScreenLoading />;
+  if (auth.error) return <FullScreenError message={auth.error} onRetry={auth.retry} />;
+  if (!auth.user) return <Navigate to="/auth" replace />;
+  if (profileQuery.isLoading || hydrated.hydrating) return <FullScreenLoading />;
   if (profileQuery.isError) {
     return (
       <FullScreenError
@@ -64,9 +59,7 @@ export function RequireAppAccess({ children }: { children: ReactNode }) {
       />
     );
   }
-  if (!profileQuery.data) {
-    return <Navigate to="/onboarding" replace />;
-  }
+  if (!profileQuery.data) return <Navigate to="/onboarding" replace />;
   return <>{children}</>;
 }
 
@@ -74,18 +67,10 @@ export function RequireOnboardingAccess({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const profileQuery = useMyProfile(auth.user?.id ?? null);
 
-  if (auth.isLoading) {
-    return <FullScreenLoading />;
-  }
-  if (auth.error) {
-    return <FullScreenError message={auth.error} onRetry={auth.retry} />;
-  }
-  if (!auth.user) {
-    return <Navigate to="/auth" replace />;
-  }
-  if (profileQuery.isLoading) {
-    return <FullScreenLoading />;
-  }
+  if (auth.isLoading) return <FullScreenLoading />;
+  if (auth.error) return <FullScreenError message={auth.error} onRetry={auth.retry} />;
+  if (!auth.user) return <Navigate to="/auth" replace />;
+  if (profileQuery.isLoading) return <FullScreenLoading />;
   if (profileQuery.isError) {
     return (
       <FullScreenError
@@ -96,29 +81,20 @@ export function RequireOnboardingAccess({ children }: { children: ReactNode }) {
       />
     );
   }
-  if (profileQuery.data) {
-    return <Navigate to="/" replace />;
-  }
+  if (profileQuery.data) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
 
 export function PublicAuthRoute({ children }: { children: ReactNode }) {
   const auth = useAuth();
-  const profileQuery = useMyProfile(auth.user?.id ?? null);
+  const userId = auth.user?.id ?? null;
+  const profileQuery = useMyProfile(userId);
 
-  if (auth.isLoading) {
-    return <FullScreenLoading />;
-  }
+  if (auth.isLoading) return <FullScreenLoading />;
   if (auth.user) {
-    if (profileQuery.isLoading) {
-      return <FullScreenLoading />;
-    }
-    if (profileQuery.data) {
-      return <Navigate to="/" replace />;
-    }
-    if (!profileQuery.isError) {
-      return <Navigate to="/onboarding" replace />;
-    }
+    if (profileQuery.isLoading) return <FullScreenLoading />;
+    if (!profileQuery.isError && !profileQuery.data) return <Navigate to="/onboarding" replace />;
+    return <Navigate to="/" replace />;
   }
   return <>{children}</>;
 }

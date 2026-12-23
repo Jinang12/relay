@@ -36,7 +36,7 @@ export function Input({
       )}
       <div
         className={cn(
-          'flex min-h-11 items-center gap-2 rounded-[6px] border bg-surface px-3 transition-colors duration-150 focus-within:border-accent',
+          'flex min-h-11 items-center gap-2 rounded-[6px] border bg-surface px-3 transition-[border-color] duration-150 focus-within:border-accent',
           error ? 'border-danger' : 'border-line',
         )}
       >

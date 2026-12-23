@@ -61,28 +61,32 @@ export type PublicFunctions = {
   list_conversations: {
     Args: Record<PropertyKey, never>;
     Returns: {
-      archived_at: string;
-      avatar_path: string;
+      archived_at: string | null;
+      avatar_path: string | null;
+      chat_theme: string;
       conversation_id: string;
       current_key_version: number;
-      last_delivered_message_id: number;
-      last_message_at: string;
-      last_message_ciphertext: string;
-      last_message_created_at: string;
-      last_message_id: number;
-      last_message_iv: string;
-      last_message_key_version: number;
-      last_message_kind: PublicEnums['message_kind'];
-      last_message_sender_id: string;
-      last_read_message_id: number;
-      muted_until: string;
+      last_delivered_message_id: number | null;
+      last_message_at: string | null;
+      last_message_ciphertext: string | null;
+      last_message_client_id: string | null;
+      last_message_created_at: string | null;
+      last_message_id: number | null;
+      last_message_iv: string | null;
+      last_message_key_version: number | null;
+      last_message_kind: PublicEnums['message_kind'] | null;
+      last_message_sender_id: string | null;
+      last_read_message_id: number | null;
+      muted_until: string | null;
       my_role: PublicEnums['conversation_role'];
-      other_avatar_path: string;
-      other_display_name: string;
-      other_user_id: string;
-      other_username: string;
-      pinned_at: string;
-      title: string;
+      other_avatar_path: string | null;
+      other_display_name: string | null;
+      other_last_read_message_id: number | null;
+      other_last_seen_at: string | null;
+      other_user_id: string | null;
+      other_username: string | null;
+      pinned_at: string | null;
+      title: string | null;
       type: PublicEnums['conversation_type'];
       unread_count: number;
     }[];
@@ -100,7 +104,11 @@ export type PublicFunctions = {
     Returns: number;
   };
   rotate_conversation_key: {
-    Args: { p_conversation_id: string; p_wrapped_keys: Json };
+    Args: {
+      p_conversation_id: string;
+      p_expected_key_version?: number;
+      p_wrapped_keys: Json;
+    };
     Returns: number;
   };
   search_profiles: {

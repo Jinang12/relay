@@ -101,7 +101,7 @@ export function OnboardingPage() {
               Complete your profile
             </h1>
             <p className="text-[13px] leading-[18px] text-muted">
-              Choose a unique handle and optional photo so contacts can verify you.
+              Choose a handle and optional photo so friends can find you.
             </p>
           </div>
 
