@@ -11,10 +11,8 @@ const blockedUserId = '44444444-4444-4444-8444-444444444444';
 const conversationId = '55555555-5555-4555-8555-555555555555';
 
 vi.mock('web-push', () => ({
-  default: {
-    setVapidDetails: mockSetVapidDetails,
-    sendNotification: mockSendNotification,
-  },
+  setVapidDetails: mockSetVapidDetails,
+  sendNotification: mockSendNotification,
 }));
 
 vi.mock('@supabase/supabase-js', () => ({

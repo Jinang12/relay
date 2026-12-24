@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import process from 'node:process';
 import { createClient } from '@supabase/supabase-js';
-import webPush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 import { z } from 'zod';
 
 const webhookSchema = z.object({
@@ -150,7 +150,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ sent: 0, removed: 0 });
   }
 
-  webPush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
+  setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
   const pushPayload = JSON.stringify({
     title: 'Relay',
     body: 'New private message',
@@ -164,7 +164,7 @@ export async function POST(request: Request): Promise<Response> {
   await Promise.all(
     subscriptions.map(async (sub) => {
       try {
-        await webPush.sendNotification(
+        await sendNotification(
           {
             endpoint: sub.endpoint,
             keys: { p256dh: sub.p256dh, auth: sub.auth },
