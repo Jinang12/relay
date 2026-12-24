@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
+import process from 'node:process';
 import { createClient } from '@supabase/supabase-js';
 import webPush from 'web-push';
 import { z } from 'zod';
-import type { Database } from '../src/types/database';
 
 const webhookSchema = z.object({
   type: z.literal('INSERT'),
@@ -15,6 +15,23 @@ const webhookSchema = z.object({
     kind: z.enum(['text', 'image', 'file', 'voice', 'system']),
     deleted_at: z.string().nullable().optional(),
   }),
+});
+
+const memberRowSchema = z.object({
+  user_id: z.string(),
+  muted_until: z.string().nullable(),
+});
+
+const blockRowSchema = z.object({
+  blocker_id: z.string(),
+  blocked_id: z.string(),
+});
+
+const pushRowSchema = z.object({
+  id: z.string(),
+  endpoint: z.string(),
+  p256dh: z.string(),
+  auth: z.string(),
 });
 
 function isAuthorizedSecret(headerValue: string | null, expectedSecret: string): boolean {
@@ -40,7 +57,13 @@ export async function POST(request: Request): Promise<Response> {
   const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY ?? '';
   const vapidSubject = process.env.VAPID_SUBJECT ?? 'mailto:notifications@relay.app';
 
-  if (!webhookSecret || !supabaseUrl || !supabaseSecretKey || !vapidPublicKey || !vapidPrivateKey) {
+  if (
+    !webhookSecret ||
+    !supabaseUrl ||
+    !supabaseSecretKey ||
+    !vapidPublicKey ||
+    !vapidPrivateKey
+  ) {
     return Response.json({ error: 'Push server not configured' }, { status: 500 });
   }
 
@@ -66,21 +89,22 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ sent: 0, ignored: true });
   }
 
-  const admin = createClient<Database>(supabaseUrl, supabaseSecretKey, {
+  const admin = createClient(supabaseUrl, supabaseSecretKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const { data: members, error: membersErr } = await admin
+  const membersRes = await admin
     .from('conversation_members')
     .select('user_id, muted_until')
     .eq('conversation_id', record.conversation_id)
     .is('left_at', null)
     .neq('user_id', record.sender_id);
 
-  if (membersErr) {
+  if (membersRes.error) {
     return Response.json({ error: 'Failed to inspect conversation members' }, { status: 500 });
   }
 
+  const members = z.array(memberRowSchema).parse(membersRes.data);
   const nowMs = Date.now();
   const unmutedUserIds = members
     .filter((m) => !m.muted_until || new Date(m.muted_until).getTime() <= nowMs)
@@ -90,17 +114,18 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ sent: 0, removed: 0 });
   }
 
-  const { data: blocks, error: blocksErr } = await admin
+  const blocksRes = await admin
     .from('blocks')
     .select('blocker_id, blocked_id')
     .or(
       `and(blocked_id.eq.${record.sender_id},blocker_id.in.(${unmutedUserIds.join(',')})),and(blocker_id.eq.${record.sender_id},blocked_id.in.(${unmutedUserIds.join(',')}))`,
     );
 
-  if (blocksErr) {
+  if (blocksRes.error) {
     return Response.json({ error: 'Failed to inspect user blocks' }, { status: 500 });
   }
 
+  const blocks = z.array(blockRowSchema).parse(blocksRes.data);
   const blockedUserIds = new Set<string>();
   for (const b of blocks) {
     blockedUserIds.add(b.blocker_id === record.sender_id ? b.blocked_id : b.blocker_id);
@@ -111,15 +136,16 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ sent: 0, removed: 0 });
   }
 
-  const { data: subscriptions, error: subsErr } = await admin
+  const subsRes = await admin
     .from('push_subscriptions')
     .select('id, endpoint, p256dh, auth')
     .in('user_id', eligibleUserIds);
 
-  if (subsErr) {
+  if (subsRes.error) {
     return Response.json({ error: 'Failed to fetch subscriptions' }, { status: 500 });
   }
 
+  const subscriptions = z.array(pushRowSchema).parse(subsRes.data);
   if (subscriptions.length === 0) {
     return Response.json({ sent: 0, removed: 0 });
   }

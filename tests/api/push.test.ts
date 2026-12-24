@@ -93,7 +93,7 @@ describe('api/push webhook handler', () => {
   });
 
   it('rejects requests without matching secret header', async () => {
-    const { POST } = await import('./push');
+    const { POST } = await import('../../api/push');
     const req = new Request('https://relay.example/api/push', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-relay-webhook-secret': 'wrong' },
@@ -104,7 +104,7 @@ describe('api/push webhook handler', () => {
   });
 
   it('skips sender/muted/blocked users, omits message content, and deletes expired subscriptions', async () => {
-    const { POST } = await import('./push');
+    const { POST } = await import('../../api/push');
     mockSendNotification
       .mockResolvedValueOnce({ statusCode: 201 })
       .mockRejectedValueOnce({ statusCode: 410 });
