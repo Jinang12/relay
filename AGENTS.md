@@ -44,15 +44,13 @@ You are a senior full-stack engineer and product designer building **Relay**, a 
 
 ## Verification (Mandatory After Every Task)
 
-1. Run `npm run check` (`tsc --noEmit`, `eslint` with zero warnings, `vitest`, `vite build`).
-2. Open the app in the browser, test the new feature at `390px`, `768px`, and `1440px`, and check console and network for errors.
-3. Fix any issues and repeat until completely clean.
-4. Never disable a rule or skip a test to get a pass.
-5. End with a report covering:
-   - What was built
-   - What was verified and how
-   - What is still unverified
-6. Commit the changes and **STOP** until the user says next.
+1. For UI-only work, run only `npm run check`, once, at the end of the task.
+2. Run `npm run test:db` and crypto integration tests only if `supabase/`, `src/lib/crypto`, or an `api` layer changes.
+3. Run Playwright only when the user asks.
+4. Do not retry commands repeatedly or write new tests for styling.
+5. Never disable a rule or skip a test to get a pass.
+6. Keep progress messages and reports short, covering what was built, verified, and unverified.
+7. Commit the changes and **STOP** until the user says next.
 
 ## Operating Principles
 
