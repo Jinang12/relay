@@ -27,7 +27,7 @@ export default defineConfig({
           name: 'crypto',
           environment: 'node',
           testTimeout: 15000,
-          include: ['src/lib/crypto/**/*.test.ts'],
+          include: ['src/lib/crypto/**/*.test.ts', 'api/**/*.test.ts'],
         },
       },
     ],

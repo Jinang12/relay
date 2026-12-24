@@ -26,17 +26,11 @@ export interface ChatPasswordDialogProps {
   onUnlocked?: () => void;
 }
 
-export function ChatPasswordDialog({
-  open,
-  onOpenChange,
-  userId,
-  onUnlocked,
-}: ChatPasswordDialogProps) {
+export function ChatPasswordDialog({ open, onOpenChange, userId, onUnlocked }: ChatPasswordDialogProps) {
   const isOnline = useOnlineStatus();
   const userKeysQuery = useMyUserKeys(userId || null);
   const setupMutation = useSetupIdentityMutation(userId);
   const unlockMutation = useUnlockIdentityMutation(userId);
-
   const isSetupMode = !userKeysQuery.data;
 
   const [password, setPassword] = useState('');
@@ -72,7 +66,6 @@ export function ChatPasswordDialog({
       setFormError('You are offline. Reconnect to unlock your chats.');
       return;
     }
-
     if (isSetupMode) {
       const parsed = passphraseSetupSchema.safeParse({
         passphrase: password,
@@ -96,19 +89,15 @@ export function ChatPasswordDialog({
       }
       return;
     }
-
     const parsed = unlockPassphraseSchema.safeParse({ passphrase: password });
     if (!parsed.success) {
-      setFieldErrors({
-        passphrase: parsed.error.issues[0]?.message ?? 'Enter your chat password.',
-      });
+      setFieldErrors({ passphrase: parsed.error.issues[0]?.message ?? 'Enter your chat password.' });
       return;
     }
     if (!userKeysQuery.data) {
       setFormError('Could not load your chat profile. Try again.');
       return;
     }
-
     try {
       await unlockMutation.mutateAsync({
         passphrase: parsed.data.passphrase,
@@ -146,14 +135,27 @@ export function ChatPasswordDialog({
       >
         <AnimatePresence mode="wait" initial={false}>
           {stepKey === 'loading' ? (
-            <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={TRANSITION_FAST_FADE} className="flex flex-col gap-3 py-2">
+            <motion.div
+              key="loading"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={TRANSITION_FAST_FADE}
+              className="flex flex-col gap-3 py-2"
+            >
               <Skeleton className="h-11 w-full" />
               <Skeleton className="h-11 w-full" />
             </motion.div>
           ) : stepKey === 'done' ? (
             <SuccessTickView key="done" label="Chats ready" />
           ) : (
-            <motion.div key={stepKey} initial={STEP_SLIDE_MOTION.initial} animate={STEP_SLIDE_MOTION.animate} exit={STEP_SLIDE_MOTION.exit} transition={TRANSITION_FAST_FADE}>
+            <motion.div
+              key={stepKey}
+              initial={STEP_SLIDE_MOTION.initial}
+              animate={STEP_SLIDE_MOTION.animate}
+              exit={STEP_SLIDE_MOTION.exit}
+              transition={TRANSITION_FAST_FADE}
+            >
               <ChatPasswordFields
                 isSetupMode={isSetupMode}
                 isOnline={isOnline}
@@ -179,7 +181,15 @@ export function ChatPasswordDialog({
         </AnimatePresence>
       </Dialog>
 
-      <ResetKeysDialog open={resetOpen} onOpenChange={setResetOpen} userId={userId} isOnline={isOnline} onSuccess={() => { onUnlocked?.(); }} />
+      <ResetKeysDialog
+        open={resetOpen}
+        onOpenChange={setResetOpen}
+        userId={userId}
+        isOnline={isOnline}
+        onSuccess={() => {
+          onUnlocked?.();
+        }}
+      />
     </>
   );
 }

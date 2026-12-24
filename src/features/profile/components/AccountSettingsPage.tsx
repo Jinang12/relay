@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { showToast } from '@/components/ui/toastStore';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { mapAuthError } from '@/features/auth/types/authTypes';
+import { PushNotificationsCard } from '@/features/notifications/components/PushNotificationsCard';
 import { AccountPasswordCard } from '@/features/profile/components/AccountPasswordCard';
 import { SettingsShell } from '@/features/profile/components/SettingsShell';
 import { SPRING_SNAPPY } from '@/lib/motion';
@@ -106,6 +107,8 @@ export function AccountSettingsPage() {
           </div>
         </div>
       </section>
+
+      <PushNotificationsCard userId={auth.user?.id ?? ''} isOnline={isOnline} />
 
       <AccountPasswordCard isOnline={isOnline} />
 
