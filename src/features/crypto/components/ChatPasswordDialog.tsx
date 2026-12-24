@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { showToast } from '@/components/ui/toastStore';
 import { ChatPasswordFields } from '@/features/crypto/components/ChatPasswordFields';
 import { ResetKeysDialog } from '@/features/crypto/components/ResetKeysDialog';
@@ -118,33 +119,48 @@ export function ChatPasswordDialog({
           if (!next) resetFormState();
           onOpenChange(next);
         }}
-        title={isSetupMode ? 'Create a chat password' : 'Enter your chat password'}
+        title={
+          userKeysQuery.isLoading
+            ? 'Checking chat access'
+            : isSetupMode
+              ? 'Create a chat password'
+              : 'Enter your chat password'
+        }
         description={
-          isSetupMode
-            ? 'Your chat password keeps messages private across devices — if lost, past chats cannot be recovered.'
-            : 'Enter your chat password once on this device to open your private messages.'
+          userKeysQuery.isLoading
+            ? 'Loading your chat settings...'
+            : isSetupMode
+              ? 'Your chat password keeps messages private across devices — if lost, past chats cannot be recovered.'
+              : 'Enter your chat password once on this device to open your private messages.'
         }
       >
-        <ChatPasswordFields
-          isSetupMode={isSetupMode}
-          isOnline={isOnline}
-          busy={setupMutation.isPending || unlockMutation.isPending}
-          password={password}
-          confirmPassword={confirmPassword}
-          acknowledgedLoss={acknowledgedLoss}
-          fieldErrors={fieldErrors}
-          formError={formError}
-          onPasswordChange={setPassword}
-          onConfirmChange={setConfirmPassword}
-          onAcknowledgedChange={setAcknowledgedLoss}
-          onForgotClick={() => {
-            onOpenChange(false);
-            setResetOpen(true);
-          }}
-          onSubmit={() => {
-            void handleSubmit();
-          }}
-        />
+        {userKeysQuery.isLoading ? (
+          <div className="flex flex-col gap-3 py-2">
+            <Skeleton className="h-11 w-full" />
+            <Skeleton className="h-11 w-full" />
+          </div>
+        ) : (
+          <ChatPasswordFields
+            isSetupMode={isSetupMode}
+            isOnline={isOnline}
+            busy={setupMutation.isPending || unlockMutation.isPending}
+            password={password}
+            confirmPassword={confirmPassword}
+            acknowledgedLoss={acknowledgedLoss}
+            fieldErrors={fieldErrors}
+            formError={formError}
+            onPasswordChange={setPassword}
+            onConfirmChange={setConfirmPassword}
+            onAcknowledgedChange={setAcknowledgedLoss}
+            onForgotClick={() => {
+              onOpenChange(false);
+              setResetOpen(true);
+            }}
+            onSubmit={() => {
+              void handleSubmit();
+            }}
+          />
+        )}
       </Dialog>
 
       <ResetKeysDialog

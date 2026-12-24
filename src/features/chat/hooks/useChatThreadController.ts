@@ -1,22 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { showToast } from '@/components/ui/toastStore';
 import { markReadApi } from '@/features/chat/api/conversationApi';
 import { mergeThreadMessages } from '@/features/chat/hooks/threadCacheHelpers';
 import { useChatStore } from '@/features/chat/hooks/useChatStore';
+import { useChatThreadActions } from '@/features/chat/hooks/useChatThreadActions';
 import { useConversationRealtime } from '@/features/chat/hooks/useConversationRealtime';
-import {
-  useDeleteMessageMutation,
-  useEditMessageMutation,
-  useToggleReactionMutation,
-} from '@/features/chat/hooks/useMessageActions';
-import { useSendMessageMutation, useThreadMessages } from '@/features/chat/hooks/useThreadMessages';
-import {
-  type ConversationSummary,
-  type EditingTarget,
-  isUserRecentlyActive,
-  type PendingMessage,
-  type StagedAttachmentInput,
-} from '@/features/chat/types/chatTypes';
+import { useGroupKeySync } from '@/features/chat/hooks/useGroupKeySync';
+import { useGroupMembers } from '@/features/chat/hooks/useGroupMembers';
+import { useGroupPresenceState } from '@/features/chat/hooks/useGroupPresenceState';
+import { useThreadMessages } from '@/features/chat/hooks/useThreadMessages';
+import type { ConversationSummary, StagedAttachmentInput } from '@/features/chat/types/chatTypes';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
 import { useOnlineStatus } from '@/lib/online';
 
@@ -36,13 +29,14 @@ export function useChatThreadController(params: {
   const pendingMessages = store.pendingByConv[chat.conversationId] ?? [];
 
   const [stagedAttachment, setStagedAttachment] = useState<StagedAttachmentInput | null>(null);
-  const [livePeerReadId, setLivePeerReadId] = useState<number | null>(null);
+  const [liveReadByUser, setLiveReadByUser] = useState<Record<string, number>>({});
+  const lastMarkedRef = useRef<{ convId: string; id: number } | null>(null);
 
+  const isRemoved = store.removedConversationIds.includes(chat.conversationId);
   const threadQuery = useThreadMessages(chat.conversationId, myUserId, myIdentity);
+  const membersQuery = useGroupMembers(chat.conversationId, chat.type === 'group' && !isRemoved);
   const messages = useMemo(() => mergeThreadMessages(threadQuery.data), [threadQuery.data]);
   const latestMessageId = messages[messages.length - 1]?.id ?? 0;
-  const effectivePeerReadId =
-    Math.max(livePeerReadId ?? 0, chat.otherLastReadMessageId ?? 0) || null;
 
   const realtime = useConversationRealtime({
     conversationId: chat.conversationId,
@@ -50,95 +44,73 @@ export function useChatThreadController(params: {
     identity: myIdentity,
     latestMessageId,
     onPeerRead: (peerId, lastReadId) => {
-      if (peerId === chat.otherUserId) {
-        setLivePeerReadId((prev) => Math.max(prev ?? 0, lastReadId));
+      setLiveReadByUser((prev) => ({
+        ...prev,
+        [peerId]: Math.max(prev[peerId] ?? 0, lastReadId),
+      }));
+    },
+    onRemovedFromGroup: () => {
+      if (store.activeConversationId === chat.conversationId) {
+        store.setActiveConversation(null);
+        showToast({ title: 'You were removed from this group', tone: 'warning' });
       }
     },
   });
 
-  const isPeerOnline =
-    (chat.otherUserId ? realtime.onlineUserIds.includes(chat.otherUserId) : false) ||
-    isUserRecentlyActive(chat.otherLastSeenAt);
+  const keySync = useGroupKeySync({
+    conversationId: chat.conversationId,
+    conversationType: chat.type,
+    currentKeyVersion: chat.currentKeyVersion,
+    myUserId,
+    myIdentity,
+    requestMissingKey: realtime.requestMissingKey,
+  });
+
+  const { members, onlineMemberCount, isPeerOnline, effectivePeerReadId, isPeerTyping } =
+    useGroupPresenceState({
+      chat,
+      myUserId,
+      rawMembers: membersQuery.data ?? [],
+      liveReadByUser,
+      onlineUserIds: realtime.onlineUserIds,
+      typingUserIds: realtime.typingUserIds,
+    });
 
   useEffect(() => {
     onPeerOnlineChange(isPeerOnline);
   }, [isPeerOnline, onPeerOnlineChange]);
 
-  const sendMutation = useSendMessageMutation(chat.conversationId, myUserId, myIdentity);
-  const reactionMutation = useToggleReactionMutation(
-    chat.conversationId,
-    myUserId,
-    Boolean(myIdentity),
-  );
-  const editMutation = useEditMessageMutation(chat.conversationId, myUserId, myIdentity);
-  const deleteMutation = useDeleteMessageMutation(chat.conversationId, myUserId, myIdentity);
+  const { sendReadReceipt } = realtime;
 
   useEffect(() => {
-    if (!isOnline || messages.length === 0) return;
-    const latestIncoming = [...messages].reverse().find((m) => m.senderId !== myUserId);
+    if (isRemoved || !isOnline || messages.length === 0) return;
+    const latestIncoming = [...messages]
+      .reverse()
+      .find((m) => m.senderId !== myUserId && m.kind !== 'system');
     if (!latestIncoming) return;
+    if (
+      lastMarkedRef.current?.convId === chat.conversationId &&
+      lastMarkedRef.current.id >= latestIncoming.id
+    ) {
+      return;
+    }
+    lastMarkedRef.current = { convId: chat.conversationId, id: latestIncoming.id };
     void markReadApi({ conversationId: chat.conversationId, messageId: latestIncoming.id })
       .then(() => {
-        realtime.sendReadReceipt(latestIncoming.id);
+        sendReadReceipt(latestIncoming.id);
       })
-      .catch(() => {});
-  }, [chat.conversationId, isOnline, messages, myUserId, realtime]);
-
-  function handleSend(text: string, attachment?: StagedAttachmentInput) {
-    if (!myIdentity) {
-      onRequirePassword(() => {
-        handleSend(text, attachment);
+      .catch(() => {
+        lastMarkedRef.current = null;
       });
-      return;
-    }
-    const clientId = crypto.randomUUID();
-    const replyId = replyTo?.messageId ?? null;
-    store.clearDraft(chat.conversationId);
-    store.setReplyTo(chat.conversationId, null);
-    sendMutation.mutate({
-      plaintext: text,
-      replyToId: replyId,
-      clientId,
-      stagedAttachment: attachment,
-    });
-  }
+  }, [chat.conversationId, isOnline, isRemoved, messages, myUserId, sendReadReceipt]);
 
-  function handleRetryPending(pending: PendingMessage) {
-    if (!myIdentity) {
-      onRequirePassword(() => {
-        handleRetryPending(pending);
-      });
-      return;
-    }
-    sendMutation.mutate({
-      plaintext: pending.text,
-      replyToId: pending.replyToId,
-      clientId: pending.clientId,
-      stagedAttachment: pending.stagedAttachment,
-    });
-  }
-
-  function handleSaveEdit(target: EditingTarget, newText: string) {
-    store.clearDraft(chat.conversationId);
-    store.setEditingTarget(chat.conversationId, null);
-    void editMutation
-      .mutateAsync({ messageId: target.messageId, clientId: target.clientId, newText })
-      .catch((err: unknown) => {
-        showToast({
-          title: err instanceof Error ? err.message : 'Unable to edit message.',
-          tone: 'danger',
-        });
-      });
-  }
-
-  function handleDelete(messageId: number) {
-    void deleteMutation.mutateAsync(messageId).catch((err: unknown) => {
-      showToast({
-        title: err instanceof Error ? err.message : 'Unable to delete.',
-        tone: 'danger',
-      });
-    });
-  }
+  const actions = useChatThreadActions({
+    conversationId: chat.conversationId,
+    myUserId,
+    myIdentity,
+    replyTo,
+    onRequirePassword,
+  });
 
   return {
     draft,
@@ -150,16 +122,13 @@ export function useChatThreadController(params: {
     threadQuery,
     messages,
     effectivePeerReadId,
+    members,
+    onlineMemberCount,
+    missingCurrentKey: keySync.missingCurrentKey,
     isPeerOnline,
-    isPeerTyping: chat.otherUserId ? realtime.typingUserIds.includes(chat.otherUserId) : false,
+    isPeerTyping,
     sendTyping: realtime.sendTyping,
-    handleSend,
-    handleRetryPending,
-    handleSaveEdit,
-    handleDelete,
-    toggleReaction: (messageId: number, emoji: string, remove: boolean) => {
-      reactionMutation.mutate({ messageId, emoji, remove });
-    },
+    ...actions,
     setDraft: (text: string) => {
       store.setDraft(chat.conversationId, text);
     },

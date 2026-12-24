@@ -2,13 +2,8 @@ import { REALTIME_SUBSCRIBE_STATES } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchMessagesAfterIdApi } from '@/features/chat/api/messageApi';
-import {
-  handleRealtimeDeleteChange,
-  handleRealtimeInsertChange,
-  handleRealtimeUpdateChange,
-} from '@/features/chat/hooks/realtimePayloadMapper';
+import { attachGroupBroadcastListeners } from '@/features/chat/hooks/realtimeGroupListeners';
 import { appendDecryptedMessagesToCache } from '@/features/chat/hooks/threadCacheHelpers';
-import type { BroadcastChangePayload } from '@/features/chat/types/chatTypes';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
 import { supabase } from '@/lib/supabase';
 
@@ -18,13 +13,17 @@ export function useConversationRealtime(params: {
   identity: UnlockedIdentity | null;
   latestMessageId: number;
   onPeerRead?: (peerUserId: string, lastReadId: number) => void;
+  onRemovedFromGroup?: () => void;
 }) {
-  const { conversationId, userId, identity, latestMessageId, onPeerRead } = params;
+  const { conversationId, userId, identity, latestMessageId, onPeerRead, onRemovedFromGroup } =
+    params;
   const queryClient = useQueryClient();
   const isUnlocked = Boolean(identity);
   const latestIdRef = useRef(latestMessageId);
   const onPeerReadRef = useRef(onPeerRead);
+  const onRemovedRef = useRef(onRemovedFromGroup);
   const identityRef = useRef(identity);
+  const isUnlockedRef = useRef(isUnlocked);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimeoutsRef = useRef<Map<string, number>>(new Map());
 
@@ -40,8 +39,10 @@ export function useConversationRealtime(params: {
   useEffect(() => {
     latestIdRef.current = latestMessageId;
     onPeerReadRef.current = onPeerRead;
+    onRemovedRef.current = onRemovedFromGroup;
     identityRef.current = identity;
-  }, [identity, latestMessageId, onPeerRead]);
+    isUnlockedRef.current = isUnlocked;
+  }, [identity, isUnlocked, latestMessageId, onPeerRead, onRemovedFromGroup]);
 
   const runCatchUp = useCallback(async () => {
     if (!conversationId || !userId) return;
@@ -56,15 +57,17 @@ export function useConversationRealtime(params: {
         appendDecryptedMessagesToCache({
           queryClient,
           conversationId,
-          isUnlocked,
+          isUnlocked: isUnlockedRef.current,
           incoming: missed,
         });
       }
       void queryClient.invalidateQueries({ queryKey: ['conversations', userId] });
     } catch {
-      void queryClient.invalidateQueries({ queryKey: ['messages', conversationId, isUnlocked] });
+      void queryClient.invalidateQueries({
+        queryKey: ['messages', conversationId, isUnlockedRef.current],
+      });
     }
-  }, [conversationId, isUnlocked, queryClient, userId]);
+  }, [conversationId, queryClient, userId]);
 
   useEffect(() => {
     if (!conversationId || !userId) return;
@@ -120,41 +123,24 @@ export function useConversationRealtime(params: {
         if (payload?.user_id && payload.user_id !== userId && payload.last_read_message_id) {
           onPeerReadRef.current?.(payload.user_id, payload.last_read_message_id);
         }
-      })
-      .on('broadcast', { event: 'INSERT' }, (msg) => {
-        handleRealtimeInsertChange({
-          payload: msg.payload as BroadcastChangePayload,
-          conversationId,
-          userId,
-          identity: identityRef.current,
-          queryClient,
-          onPeerMessageReceived: clearTypingFor,
-        });
-      })
-      .on('broadcast', { event: 'UPDATE' }, (msg) => {
-        handleRealtimeUpdateChange({
-          payload: msg.payload as BroadcastChangePayload,
-          conversationId,
-          userId,
-          identity: identityRef.current,
-          queryClient,
-        });
-      })
-      .on('broadcast', { event: 'DELETE' }, (msg) => {
-        handleRealtimeDeleteChange({
-          payload: msg.payload as BroadcastChangePayload,
-          conversationId,
-          isUnlocked,
-          queryClient,
-        });
-      })
-      .subscribe((status) => {
-        if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) {
-          void channel.track({ user_id: userId, online_at: new Date().toISOString() });
-          if (wasSubscribedBefore) void runCatchUp();
-          wasSubscribedBefore = true;
-        }
       });
+
+    attachGroupBroadcastListeners({
+      channel,
+      conversationId,
+      userId,
+      getIdentity: () => identityRef.current,
+      queryClient,
+      onPeerMessageReceived: clearTypingFor,
+      onCatchUp: runCatchUp,
+      onRemovedSelf: () => onRemovedRef.current?.(),
+    }).subscribe((status) => {
+      if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) {
+        void channel.track({ user_id: userId, online_at: new Date().toISOString() });
+        if (wasSubscribedBefore) void runCatchUp();
+        wasSubscribedBefore = true;
+      }
+    });
 
     channelRef.current = channel;
     const handleOnline = () => {
@@ -169,7 +155,7 @@ export function useConversationRealtime(params: {
       channelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [conversationId, isUnlocked, queryClient, runCatchUp, userId]);
+  }, [conversationId, queryClient, runCatchUp, userId]);
 
   const emitEvent = useCallback(
     (event: string, payload: Record<string, unknown>) => {
@@ -183,15 +169,30 @@ export function useConversationRealtime(params: {
     [userId],
   );
 
+  const sendTyping = useCallback(
+    (isTyping: boolean) => {
+      emitEvent('typing', { is_typing: isTyping });
+    },
+    [emitEvent],
+  );
+
+  const sendReadReceipt = useCallback(
+    (messageId: number) => {
+      emitEvent('read_receipt', { last_read_message_id: messageId });
+    },
+    [emitEvent],
+  );
+
+  const requestMissingKey = useCallback(() => {
+    emitEvent('key_needed', {});
+  }, [emitEvent]);
+
   return {
     onlineUserIds: onlineState.convId === conversationId ? onlineState.ids : [],
     typingUserIds: typingState.convId === conversationId ? typingState.ids : [],
-    sendTyping: (isTyping: boolean) => {
-      emitEvent('typing', { is_typing: isTyping });
-    },
-    sendReadReceipt: (messageId: number) => {
-      emitEvent('read_receipt', { last_read_message_id: messageId });
-    },
+    sendTyping,
+    sendReadReceipt,
+    requestMissingKey,
     runCatchUp,
   };
 }

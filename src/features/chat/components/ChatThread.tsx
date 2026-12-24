@@ -36,7 +36,7 @@ export function ChatThread({
   onForwardMessage: (msg: DecryptedMessage) => void;
 }) {
   const appTheme = useThemeStore((s) => s.theme);
-  const avatarUrl = useAvatarUrl(chat.otherAvatarPath);
+  const avatarUrl = useAvatarUrl(chat.avatarPath);
   const themeColors = getChatThemeColors(chat.chatTheme, appTheme);
   const [draggingFile, setDraggingFile] = useState(false);
 
@@ -83,9 +83,12 @@ export function ChatThread({
 
       <ChatThreadHeader
         conversationId={chat.conversationId}
+        conversationType={chat.type}
         displayName={chat.displayName}
         avatarUrl={avatarUrl.data ?? undefined}
         isPeerOnline={ctrl.isPeerOnline}
+        memberCount={ctrl.members.length}
+        onlineMemberCount={ctrl.onlineMemberCount}
         otherLastSeenAt={chat.otherLastSeenAt}
         showBackButton={showBackButton}
         isLocked={!myIdentity}
@@ -96,8 +99,17 @@ export function ChatThread({
         }}
       />
 
+      {myIdentity && ctrl.missingCurrentKey && (
+        <div className="border-b border-line bg-canvas px-4 py-2 text-[12px] leading-[17px] text-muted sm:px-5">
+          You joined before setting your chat password. New messages will appear as soon as another
+          member is online in this group.
+        </div>
+      )}
+
       <ChatThreadBody
         conversationId={chat.conversationId}
+        conversationType={chat.type}
+        members={ctrl.members}
         isLoading={ctrl.threadQuery.isLoading}
         isError={ctrl.threadQuery.isError}
         messages={ctrl.messages}
@@ -117,10 +129,12 @@ export function ChatThread({
           void ctrl.threadQuery.fetchNextPage();
         }}
         onReply={(msg) => {
+          const sender = ctrl.members.find((m) => m.userId === msg.senderId);
           ctrl.setReplyTo({
             messageId: msg.id,
             senderId: msg.senderId,
-            senderName: msg.senderId === myUserId ? 'You' : chat.displayName,
+            senderName:
+              msg.senderId === myUserId ? 'You' : (sender?.displayName ?? chat.displayName),
             text: msg.text,
           });
         }}
@@ -154,6 +168,9 @@ export function ChatThread({
         replyTo={ctrl.replyTo}
         editingTarget={ctrl.editingTarget}
         stagedAttachment={ctrl.stagedAttachment}
+        mentionCandidates={
+          chat.type === 'group' ? ctrl.members.filter((m) => m.userId !== myUserId) : undefined
+        }
         themeColors={themeColors}
         onDraftChange={ctrl.setDraft}
         onClearReply={() => {

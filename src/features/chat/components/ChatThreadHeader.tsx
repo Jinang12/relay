@@ -7,9 +7,12 @@ import { formatLastSeenLabel } from '@/features/chat/lib/chatFormatters';
 
 export interface ChatThreadHeaderProps {
   conversationId: string;
+  conversationType: 'direct' | 'group';
   displayName: string;
   avatarUrl?: string;
   isPeerOnline: boolean;
+  memberCount: number;
+  onlineMemberCount: number;
   otherLastSeenAt: string | null;
   showBackButton: boolean;
   isLocked: boolean;
@@ -20,9 +23,12 @@ export interface ChatThreadHeaderProps {
 
 export function ChatThreadHeader({
   conversationId,
+  conversationType,
   displayName,
   avatarUrl,
   isPeerOnline,
+  memberCount,
+  onlineMemberCount,
   otherLastSeenAt,
   showBackButton,
   isLocked,
@@ -30,6 +36,13 @@ export function ChatThreadHeader({
   onOpenDetails,
   onRequirePassword,
 }: ChatThreadHeaderProps) {
+  const statusSubtitle =
+    conversationType === 'group'
+      ? `${String(memberCount)} ${memberCount === 1 ? 'member' : 'members'}${
+          onlineMemberCount > 0 ? ` · ${String(onlineMemberCount)} online` : ''
+        }`
+      : formatLastSeenLabel(otherLastSeenAt, isPeerOnline);
+
   return (
     <>
       <header className="flex items-center justify-between gap-3 border-b border-line px-3 py-2.5 sm:px-5">
@@ -46,7 +59,7 @@ export function ChatThreadHeader({
               name={displayName}
               src={avatarUrl}
               size="md"
-              presence={isPeerOnline ? 'online' : undefined}
+              presence={conversationType === 'direct' && isPeerOnline ? 'online' : undefined}
             />
           </motion.div>
           <div className="min-w-0">
@@ -54,7 +67,7 @@ export function ChatThreadHeader({
               {displayName}
             </h2>
             <div className="flex items-center gap-1.5 text-[12px] leading-[16px] text-muted">
-              <span>{formatLastSeenLabel(otherLastSeenAt, isPeerOnline)}</span>
+              <span>{statusSubtitle}</span>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1">
                 <Lock className="h-3 w-3 text-success" aria-hidden="true" />
@@ -65,7 +78,7 @@ export function ChatThreadHeader({
         </div>
 
         <IconButton
-          label="Contact details"
+          label={conversationType === 'group' ? 'Group details' : 'Contact details'}
           onClick={onOpenDetails}
           icon={<Info className="h-5 w-5" />}
         />

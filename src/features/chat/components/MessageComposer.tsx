@@ -1,14 +1,21 @@
 import { AnimatePresence } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { showToast } from '@/components/ui/toastStore';
 import { ComposerBanners } from '@/features/chat/components/ComposerBanners';
 import { ComposerInputRow } from '@/features/chat/components/ComposerInputRow';
 import { EmojiPickerPopover } from '@/features/chat/components/EmojiPickerPopover';
+import { MentionAutocompletePopover } from '@/features/chat/components/MentionAutocompletePopover';
 import { VoiceRecorderBar } from '@/features/chat/components/VoiceRecorderBar';
-import { stageSelectedFile, useComposerTyping } from '@/features/chat/hooks/useComposerHelpers';
+import {
+  stageSelectedFile,
+  useComposerTyping,
+  useTextareaAutoHeight,
+} from '@/features/chat/hooks/useComposerHelpers';
+import { useMentionState } from '@/features/chat/hooks/useMentionState';
 import { useVoiceRecorder } from '@/features/chat/hooks/useVoiceRecorder';
 import type {
   EditingTarget,
+  GroupMemberInfo,
   ReplyPreview,
   StagedAttachmentInput,
 } from '@/features/chat/types/chatTypes';
@@ -19,6 +26,7 @@ export interface MessageComposerProps {
   replyTo: ReplyPreview | null;
   editingTarget: EditingTarget | null;
   stagedAttachment: StagedAttachmentInput | null;
+  mentionCandidates?: GroupMemberInfo[];
   themeColors: { background: string; ink: string };
   disabled?: boolean;
   onDraftChange: (text: string) => void;
@@ -36,6 +44,7 @@ export function MessageComposer({
   replyTo,
   editingTarget,
   stagedAttachment,
+  mentionCandidates = [],
   themeColors,
   disabled = false,
   onDraftChange,
@@ -51,14 +60,22 @@ export function MessageComposer({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const recorder = useVoiceRecorder();
   const { clearTyping, notifyTyping } = useComposerTyping(conversationId, onTypingChange);
+  const mention = useMentionState({
+    draft,
+    candidates: mentionCandidates,
+    onApplyDraft: (nextText, nextPos) => {
+      onDraftChange(nextText);
+      notifyTyping(nextText);
+      window.requestAnimationFrame(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+        el.focus();
+        el.setSelectionRange(nextPos, nextPos);
+      });
+    },
+  });
   const canSend = draft.trim().length > 0 || Boolean(stagedAttachment);
-
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${String(Math.min(el.scrollHeight, 136))}px`;
-  }, [draft, conversationId]);
+  useTextareaAutoHeight(textareaRef, draft, conversationId);
 
   function handleSubmit() {
     const cleanText = draft.trim();
@@ -98,6 +115,12 @@ export function MessageComposer({
           />
         )}
       </AnimatePresence>
+
+      <MentionAutocompletePopover
+        candidates={mention.candidates}
+        activeIndex={mention.activeIndex}
+        onSelect={mention.selectMember}
+      />
 
       <ComposerBanners
         editingTarget={editingTarget}
@@ -151,14 +174,17 @@ export function MessageComposer({
           onToggleEmoji={() => {
             setEmojiOpen((o) => !o);
           }}
-          onDraftChange={(next) => {
+          onDraftChange={(next, cursorPos) => {
             onDraftChange(next);
             notifyTyping(next);
+            mention.updateCursor(cursorPos);
           }}
+          onCursorMove={mention.updateCursor}
           onPasteFiles={(files) => {
             void stageSelectedFile(files, onStageAttachment);
           }}
           onSubmit={handleSubmit}
+          onSpecialKeyDown={mention.handleMentionKeyDown}
           onStartRecording={() => {
             void recorder.startRecording().catch((err: unknown) => {
               showToast({

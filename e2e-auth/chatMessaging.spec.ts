@@ -100,7 +100,9 @@ test('supports real two-user encrypted direct messaging, themes, replies, reacti
     await pageB.getByRole('button', { name: 'Reply to message' }).first().click();
     await pageB.getByRole('textbox', { name: 'Message' }).fill('Yes! See you at Blue Bottle ☕');
     await pageB.getByRole('button', { name: 'Send message' }).click();
-    await expect(pageA.getByText('Yes! See you at Blue Bottle ☕')).toBeVisible({
+    await expect(
+      pageA.getByRole('paragraph').filter({ hasText: 'Yes! See you at Blue Bottle ☕' }),
+    ).toBeVisible({
       timeout: 10_000,
     });
 
@@ -158,10 +160,13 @@ test('supports real two-user encrypted direct messaging, themes, replies, reacti
     await expect(pageC).toHaveURL(/\/$/);
     await pageC.getByRole('button', { name: /Bob Park/ }).click();
     await pageC.getByRole('button', { name: 'Enter chat password' }).click();
-    await pageC.getByRole('textbox', { name: 'Chat password' }).fill('wrong-password-123');
+    await expect(pageC.getByRole('button', { name: 'Unlock chats' })).toBeVisible();
+    await pageC
+      .getByRole('textbox', { name: 'Chat password', exact: true })
+      .fill('wrong-password-123');
     await pageC.getByRole('button', { name: 'Unlock chats' }).click();
     await expect(pageC.getByRole('alert')).toContainText('Incorrect chat password');
-    await pageC.getByRole('textbox', { name: 'Chat password' }).fill(chatPasswordA);
+    await pageC.getByRole('textbox', { name: 'Chat password', exact: true }).fill(chatPasswordA);
     await pageC.getByRole('button', { name: 'Unlock chats' }).click();
     await expect(
       pageC.getByRole('paragraph').filter({ hasText: 'Hey Bob, free for coffee at 4?' }),

@@ -1,22 +1,25 @@
 import { MoreHorizontal } from 'lucide-react';
-import { motion, type PanInfo } from 'motion/react';
-import { useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { Avatar } from '@/components/ui/Avatar';
 import { BubbleCardContent } from '@/features/chat/components/BubbleCardContent';
 import { BubbleReactions } from '@/features/chat/components/BubbleReactions';
 import { MessageContextMenu } from '@/features/chat/components/MessageContextMenu';
+import { useMessageBubbleGestures } from '@/features/chat/hooks/useMessageBubbleGestures';
 import type { DecryptedMessage } from '@/features/chat/types/chatTypes';
-
-const EDIT_WINDOW_MS = 15 * 60_000;
+import { useAvatarUrl } from '@/features/profile/hooks/useProfile';
 
 export interface MessageBubbleProps {
   message: DecryptedMessage;
   isOwn: boolean;
   groupedWithPrev: boolean;
-  peerName: string;
-  peerAvatarUrl?: string;
+  senderName: string;
+  senderAvatarPath?: string | null;
+  fallbackAvatarUrl?: string;
+  showSenderLabel: boolean;
+  replySenderName: string;
   themeColors: { background: string; ink: string };
   isReadByPeer: boolean;
+  readByLabel?: string;
   replyTarget?: DecryptedMessage | null;
   myUserId: string;
   onReply: (message: DecryptedMessage) => void;
@@ -32,10 +35,14 @@ export function MessageBubble({
   message,
   isOwn,
   groupedWithPrev,
-  peerName,
-  peerAvatarUrl,
+  senderName,
+  senderAvatarPath,
+  fallbackAvatarUrl,
+  showSenderLabel,
+  replySenderName,
   themeColors,
   isReadByPeer,
+  readByLabel,
   replyTarget,
   myUserId,
   onReply,
@@ -46,38 +53,17 @@ export function MessageBubble({
   onJumpToReply,
   onToggleReaction,
 }: MessageBubbleProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [canEditMenu, setCanEditMenu] = useState(false);
-  const longPressTimerRef = useRef<number | null>(null);
-
   const isDeleted = Boolean(message.deletedAt);
   const canDelete = isOwn && !isDeleted;
-
-  function openMenu() {
-    if (isDeleted) return;
-    const withinWindow = Date.now() - new Date(message.createdAt).getTime() <= EDIT_WINDOW_MS;
-    setCanEditMenu(isOwn && message.kind === 'text' && withinWindow);
-    setMenuOpen(true);
-  }
+  const senderAvatarQuery = useAvatarUrl(!isOwn && !groupedWithPrev ? senderAvatarPath : null);
+  const resolvedAvatarUrl = senderAvatarQuery.data ?? fallbackAvatarUrl;
+  const gestures = useMessageBubbleGestures({ message, isOwn, isDeleted, onReply });
 
   const initialAnim = message.isLive
     ? isOwn
       ? { opacity: 0, scale: 0.92, y: 16 }
       : { opacity: 0, x: -16 }
     : false;
-
-  function handleDragEnd(_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) {
-    if (isDeleted) return;
-    const threshold = isOwn ? info.offset.x <= -32 : info.offset.x >= 32;
-    if (threshold) onReply(message);
-  }
-
-  function clearLongPress() {
-    if (longPressTimerRef.current) {
-      window.clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-  }
 
   return (
     <motion.div
@@ -90,7 +76,7 @@ export function MessageBubble({
     >
       {!isOwn && (
         <div className="w-8 shrink-0">
-          {!groupedWithPrev && <Avatar name={peerName} src={peerAvatarUrl} size="sm" />}
+          {!groupedWithPrev && <Avatar name={senderName} src={resolvedAvatarUrl} size="sm" />}
         </div>
       )}
 
@@ -99,22 +85,18 @@ export function MessageBubble({
         dragConstraints={isOwn ? { left: -56, right: 0 } : { left: 0, right: 56 }}
         dragElastic={0.15}
         dragSnapToOrigin
-        onDragEnd={handleDragEnd}
+        onDragEnd={gestures.handleDragEnd}
         onContextMenu={(e) => {
           if (isDeleted) return;
           e.preventDefault();
-          openMenu();
+          gestures.openMenu();
         }}
         onPointerDown={(e) => {
-          if (isDeleted || e.pointerType !== 'touch') return;
-          clearLongPress();
-          longPressTimerRef.current = window.setTimeout(() => {
-            openMenu();
-          }, 500);
+          gestures.startLongPress(e.pointerType);
         }}
-        onPointerUp={clearLongPress}
-        onPointerCancel={clearLongPress}
-        onPointerMove={clearLongPress}
+        onPointerUp={gestures.clearLongPress}
+        onPointerCancel={gestures.clearLongPress}
+        onPointerMove={gestures.clearLongPress}
         className={`relative flex max-w-[78%] flex-col sm:max-w-[68%] ${
           isOwn ? 'items-end' : 'items-start'
         }`}
@@ -123,11 +105,13 @@ export function MessageBubble({
           message={message}
           isOwn={isOwn}
           isDeleted={isDeleted}
-          peerName={peerName}
+          senderLabel={showSenderLabel ? senderName : undefined}
+          replySenderName={replySenderName}
           myUserId={myUserId}
           replyTarget={replyTarget}
           themeColors={themeColors}
           isReadByPeer={isReadByPeer}
+          readByLabel={readByLabel}
           onJumpToReply={onJumpToReply}
         />
 
@@ -148,10 +132,10 @@ export function MessageBubble({
                 aria-label="Message actions"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (menuOpen) {
-                    setMenuOpen(false);
+                  if (gestures.menuOpen) {
+                    gestures.setMenuOpen(false);
                   } else {
-                    openMenu();
+                    gestures.openMenu();
                   }
                 }}
                 className="mt-0.5 inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-muted transition-opacity hover:bg-surface-subtle hover:text-ink sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
@@ -161,12 +145,12 @@ export function MessageBubble({
             </div>
 
             <MessageContextMenu
-              open={menuOpen}
+              open={gestures.menuOpen}
               onClose={() => {
-                setMenuOpen(false);
+                gestures.setMenuOpen(false);
               }}
               hasText={Boolean(message.text)}
-              canEdit={canEditMenu}
+              canEdit={gestures.canEditMenu}
               canDelete={canDelete}
               onReply={() => {
                 onReply(message);

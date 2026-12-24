@@ -16,8 +16,8 @@ export function ChatListRow({
   shareAvatarLayout: boolean;
   onSelect: () => void;
 }) {
-  const avatarUrl = useAvatarUrl(chat.otherAvatarPath);
-  const online = isUserRecentlyActive(chat.otherLastSeenAt);
+  const avatarUrl = useAvatarUrl(chat.avatarPath);
+  const online = chat.type === 'direct' && isUserRecentlyActive(chat.otherLastSeenAt);
 
   return (
     <motion.button

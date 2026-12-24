@@ -1,29 +1,37 @@
 import { Check, CheckCheck } from 'lucide-react';
+import { Fragment } from 'react';
 import { DecryptedAttachmentView } from '@/features/chat/components/DecryptedAttachmentView';
 import { formatMessageTime } from '@/features/chat/lib/chatFormatters';
+import { splitTextMentions } from '@/features/chat/lib/groupMessageHelpers';
 import type { DecryptedMessage } from '@/features/chat/types/chatTypes';
 
 export function BubbleCardContent({
   message,
   isOwn,
   isDeleted,
-  peerName,
+  senderLabel,
+  replySenderName,
   myUserId,
   replyTarget,
   themeColors,
   isReadByPeer,
+  readByLabel,
   onJumpToReply,
 }: {
   message: DecryptedMessage;
   isOwn: boolean;
   isDeleted: boolean;
-  peerName: string;
+  senderLabel?: string;
+  replySenderName: string;
   myUserId: string;
   replyTarget?: DecryptedMessage | null;
   themeColors: { background: string; ink: string };
   isReadByPeer: boolean;
+  readByLabel?: string;
   onJumpToReply: (messageId: number) => void;
 }) {
+  const mentionParts = message.text ? splitTextMentions(message.text) : [];
+
   return (
     <div
       style={
@@ -39,6 +47,12 @@ export function BubbleCardContent({
             : 'rounded-bl-[6px] bg-surface-subtle text-ink'
       } ${message.decryptStatus !== 'ok' ? 'italic opacity-80' : ''}`}
     >
+      {!isOwn && senderLabel && !isDeleted && (
+        <div className="mb-1 text-[12px] leading-[16px] font-semibold text-accent">
+          {senderLabel}
+        </div>
+      )}
+
       {!isDeleted && message.replyToId && (
         <button
           type="button"
@@ -50,7 +64,7 @@ export function BubbleCardContent({
           }`}
         >
           <span className="font-semibold">
-            {replyTarget ? (replyTarget.senderId === myUserId ? 'You' : peerName) : 'Reply'}
+            {replyTarget ? (replyTarget.senderId === myUserId ? 'You' : replySenderName) : 'Reply'}
           </span>
           <span className="line-clamp-1 opacity-85">
             {replyTarget ? replyTarget.text || 'Attachment' : 'Original message'}
@@ -72,7 +86,19 @@ export function BubbleCardContent({
         ))}
 
       {(message.text || isDeleted) && (
-        <p className="whitespace-pre-wrap">{isDeleted ? 'Message deleted' : message.text}</p>
+        <p className="whitespace-pre-wrap">
+          {isDeleted
+            ? 'Message deleted'
+            : mentionParts.map((part, idx) =>
+                part.isMention ? (
+                  <span key={idx} className="font-semibold underline decoration-current/40">
+                    {part.text}
+                  </span>
+                ) : (
+                  <Fragment key={idx}>{part.text}</Fragment>
+                ),
+              )}
+        </p>
       )}
 
       <div
@@ -84,12 +110,15 @@ export function BubbleCardContent({
         <span>{formatMessageTime(message.createdAt)}</span>
         {isOwn &&
           !isDeleted &&
-          (isReadByPeer ? (
-            <CheckCheck className="h-3.5 w-3.5" aria-label="Read" />
+          (isReadByPeer || Boolean(readByLabel) ? (
+            <CheckCheck className="h-3.5 w-3.5" aria-label={readByLabel ?? 'Read'} />
           ) : (
             <Check className="h-3.5 w-3.5" aria-label="Sent" />
           ))}
       </div>
+      {isOwn && !isDeleted && readByLabel && (
+        <div className="mt-0.5 text-right text-[11px] leading-[14px] opacity-80">{readByLabel}</div>
+      )}
     </div>
   );
 }

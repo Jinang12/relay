@@ -3,10 +3,16 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { MessageList } from '@/features/chat/components/MessageList';
-import type { DecryptedMessage, PendingMessage } from '@/features/chat/types/chatTypes';
+import type {
+  DecryptedMessage,
+  GroupMemberInfo,
+  PendingMessage,
+} from '@/features/chat/types/chatTypes';
 
 export interface ChatThreadBodyProps {
   conversationId: string;
+  conversationType: 'direct' | 'group';
+  members: GroupMemberInfo[];
   isLoading: boolean;
   isError: boolean;
   messages: DecryptedMessage[];
@@ -33,6 +39,8 @@ export interface ChatThreadBodyProps {
 
 export function ChatThreadBody({
   conversationId,
+  conversationType,
+  members,
   isLoading,
   isError,
   messages,
@@ -88,8 +96,12 @@ export function ChatThreadBody({
       <div className="flex flex-1 items-center justify-center p-6">
         <EmptyState
           icon={<Lock className="h-5 w-5" />}
-          title={`Say hi to ${peerName}`}
-          description="Messages are private between you and your contact."
+          title={conversationType === 'group' ? `Welcome to ${peerName}` : `Say hi to ${peerName}`}
+          description={
+            conversationType === 'group'
+              ? 'Messages are private between group members.'
+              : 'Messages are private between you and your contact.'
+          }
         />
       </div>
     );
@@ -98,6 +110,8 @@ export function ChatThreadBody({
   return (
     <MessageList
       conversationId={conversationId}
+      conversationType={conversationType}
+      members={members}
       messages={messages}
       pendingMessages={pendingMessages}
       hasMore={hasMore}

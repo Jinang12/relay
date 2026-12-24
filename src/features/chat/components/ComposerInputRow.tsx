@@ -12,9 +12,11 @@ interface ComposerInputRowProps {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   onOpenFile: () => void;
   onToggleEmoji: () => void;
-  onDraftChange: (text: string) => void;
+  onDraftChange: (text: string, cursorPos: number | null) => void;
+  onCursorMove?: (cursorPos: number | null) => void;
   onPasteFiles: (files: FileList) => void;
   onSubmit: () => void;
+  onSpecialKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => boolean;
   onStartRecording: () => void;
 }
 
@@ -28,8 +30,10 @@ export function ComposerInputRow({
   onOpenFile,
   onToggleEmoji,
   onDraftChange,
+  onCursorMove,
   onPasteFiles,
   onSubmit,
+  onSpecialKeyDown,
   onStartRecording,
 }: ComposerInputRowProps) {
   return (
@@ -55,7 +59,13 @@ export function ComposerInputRow({
         disabled={disabled}
         value={draft}
         onChange={(e) => {
-          onDraftChange(e.target.value);
+          onDraftChange(e.target.value, e.target.selectionStart);
+        }}
+        onClick={(e) => {
+          onCursorMove?.(e.currentTarget.selectionStart);
+        }}
+        onKeyUp={(e) => {
+          onCursorMove?.(e.currentTarget.selectionStart);
         }}
         onPaste={(e) => {
           const items = e.clipboardData.files;
@@ -65,6 +75,7 @@ export function ComposerInputRow({
           }
         }}
         onKeyDown={(e) => {
+          if (onSpecialKeyDown?.(e)) return;
           if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             onSubmit();

@@ -60,7 +60,9 @@ export function useConversationsList(userId: string | null, identity: UnlockedId
           return {
             conversationId: row.conversation_id,
             type: row.type,
-            displayName: row.other_display_name ?? row.title ?? 'Relay user',
+            displayName: row.other_display_name ?? row.title ?? 'Relay chat',
+            avatarPath: row.other_avatar_path ?? row.avatar_path,
+            myRole: row.my_role,
             otherUserId: row.other_user_id,
             otherUsername: row.other_username,
             otherAvatarPath: row.other_avatar_path,

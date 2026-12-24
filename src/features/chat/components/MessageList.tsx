@@ -6,19 +6,19 @@ import { PendingMessageRow } from '@/features/chat/components/PendingMessageRow'
 import { TypingDotsBubble } from '@/features/chat/components/TypingDotsBubble';
 import { useVirtualList } from '@/features/chat/hooks/useVirtualList';
 import {
-  formatDateSeparator,
-  isSameDay,
-  shouldGroupMessages,
-} from '@/features/chat/lib/chatFormatters';
-import type { DecryptedMessage, PendingMessage } from '@/features/chat/types/chatTypes';
-
-type TimelineRow =
-  | { kind: 'date'; key: string; label: string }
-  | { kind: 'message'; key: string; message: DecryptedMessage; groupedWithPrev: boolean }
-  | { kind: 'pending'; key: string; pending: PendingMessage };
+  buildGroupReadLabels,
+  buildMessageTimelineRows,
+} from '@/features/chat/lib/groupMessageHelpers';
+import type {
+  DecryptedMessage,
+  GroupMemberInfo,
+  PendingMessage,
+} from '@/features/chat/types/chatTypes';
 
 export interface MessageListProps {
   conversationId: string;
+  conversationType: 'direct' | 'group';
+  members: GroupMemberInfo[];
   messages: DecryptedMessage[];
   pendingMessages: PendingMessage[];
   hasMore: boolean;
@@ -42,6 +42,8 @@ export interface MessageListProps {
 
 export function MessageList({
   conversationId,
+  conversationType,
+  members,
   messages,
   pendingMessages,
   hasMore,
@@ -64,35 +66,17 @@ export function MessageList({
 }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const messageById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
+  const memberById = useMemo(() => new Map(members.map((m) => [m.userId, m])), [members]);
+  const groupReadLabels = useMemo(() => {
+    if (conversationType !== 'group') return new Map<number, string>();
+    const ownIds = messages.filter((m) => m.senderId === myUserId && !m.deletedAt).map((m) => m.id);
+    return buildGroupReadLabels(members, myUserId, ownIds);
+  }, [conversationType, members, messages, myUserId]);
 
-  const rows = useMemo<TimelineRow[]>(() => {
-    const out: TimelineRow[] = [];
-    let prevDate: Date | null = null;
-    for (let i = 0; i < messages.length; i += 1) {
-      const msg = messages[i];
-      if (!msg) continue;
-      const currDate = new Date(msg.createdAt);
-      if (!prevDate || !isSameDay(prevDate, currDate)) {
-        out.push({
-          kind: 'date',
-          key: `date-${msg.createdAt.slice(0, 10)}-${String(msg.id)}`,
-          label: formatDateSeparator(msg.createdAt),
-        });
-      }
-      prevDate = currDate;
-      const prevMsg = i > 0 ? messages[i - 1] : undefined;
-      out.push({
-        kind: 'message',
-        key: `msg-${String(msg.id)}`,
-        message: msg,
-        groupedWithPrev: shouldGroupMessages(prevMsg, msg),
-      });
-    }
-    for (const p of pendingMessages) {
-      out.push({ kind: 'pending', key: `pending-${p.clientId}`, pending: p });
-    }
-    return out;
-  }, [messages, pendingMessages]);
+  const rows = useMemo(
+    () => buildMessageTimelineRows(messages, pendingMessages),
+    [messages, pendingMessages],
+  );
 
   const { virtualItems, totalSize, measureElement, scrollToIndex } = useVirtualList({
     count: rows.length,
@@ -151,31 +135,52 @@ export function MessageList({
                     {item.label}
                   </span>
                 </div>
+              ) : item.kind === 'system' ? (
+                <div className="my-2 flex justify-center px-4 text-center">
+                  <span className="rounded-full bg-surface-subtle px-3 py-1 text-[12px] leading-[16px] text-muted">
+                    {item.message.decryptStatus === 'ok'
+                      ? item.message.text
+                      : 'Group activity updated'}
+                  </span>
+                </div>
               ) : item.kind === 'message' ? (
-                <MessageBubble
-                  message={item.message}
-                  isOwn={item.message.senderId === myUserId}
-                  groupedWithPrev={item.groupedWithPrev}
-                  peerName={peerName}
-                  peerAvatarUrl={peerAvatarUrl}
-                  themeColors={themeColors}
-                  isReadByPeer={
-                    peerLastReadMessageId !== null && peerLastReadMessageId >= item.message.id
-                  }
-                  replyTarget={
-                    item.message.replyToId
-                      ? (messageById.get(item.message.replyToId) ?? null)
-                      : null
-                  }
-                  myUserId={myUserId}
-                  onReply={onReply}
-                  onCopy={onCopy}
-                  onForward={onForward}
-                  onEdit={onEdit}
-                  onDelete={onDelete}
-                  onJumpToReply={handleJumpToReply}
-                  onToggleReaction={onToggleReaction}
-                />
+                (() => {
+                  const sender = memberById.get(item.message.senderId);
+                  const replyTarget = item.message.replyToId
+                    ? (messageById.get(item.message.replyToId) ?? null)
+                    : null;
+                  const replySender = replyTarget
+                    ? memberById.get(replyTarget.senderId)
+                    : undefined;
+                  return (
+                    <MessageBubble
+                      message={item.message}
+                      isOwn={item.message.senderId === myUserId}
+                      groupedWithPrev={item.groupedWithPrev}
+                      senderName={sender?.displayName ?? peerName}
+                      senderAvatarPath={sender?.avatarPath}
+                      fallbackAvatarUrl={conversationType === 'direct' ? peerAvatarUrl : undefined}
+                      showSenderLabel={conversationType === 'group' && !item.groupedWithPrev}
+                      replySenderName={replySender?.displayName ?? peerName}
+                      themeColors={themeColors}
+                      isReadByPeer={
+                        conversationType === 'direct' &&
+                        peerLastReadMessageId !== null &&
+                        peerLastReadMessageId >= item.message.id
+                      }
+                      readByLabel={groupReadLabels.get(item.message.id)}
+                      replyTarget={replyTarget}
+                      myUserId={myUserId}
+                      onReply={onReply}
+                      onCopy={onCopy}
+                      onForward={onForward}
+                      onEdit={onEdit}
+                      onDelete={onDelete}
+                      onJumpToReply={handleJumpToReply}
+                      onToggleReaction={onToggleReaction}
+                    />
+                  );
+                })()
               ) : (
                 <PendingMessageRow
                   pending={item.pending}

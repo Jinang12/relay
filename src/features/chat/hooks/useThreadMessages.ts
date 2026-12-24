@@ -14,11 +14,8 @@ import {
   appendDecryptedMessagesToCache,
   type MessagePageResult,
 } from '@/features/chat/hooks/threadCacheHelpers';
-import {
-  clearUploadAbort,
-  registerUploadAbort,
-  useChatStore,
-} from '@/features/chat/hooks/useChatStore';
+import { useChatStore } from '@/features/chat/hooks/useChatStore';
+import { clearUploadAbort, registerUploadAbort } from '@/features/chat/lib/uploadAbortRegistry';
 import type { RawMessageRow, StagedAttachmentInput } from '@/features/chat/types/chatTypes';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
 

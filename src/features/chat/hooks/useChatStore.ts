@@ -1,27 +1,14 @@
 import { create } from 'zustand';
 import { clearConversationKeyCache } from '@/features/chat/api/keyCacheApi';
+import {
+  abortAllPendingUploads,
+  abortPendingUpload,
+} from '@/features/chat/lib/uploadAbortRegistry';
 import type { EditingTarget, PendingMessage, ReplyPreview } from '@/features/chat/types/chatTypes';
-
-const uploadAbortControllers = new Map<string, AbortController>();
-
-export function registerUploadAbort(clientId: string, controller: AbortController): void {
-  uploadAbortControllers.set(clientId, controller);
-}
-
-export function clearUploadAbort(clientId: string): void {
-  uploadAbortControllers.delete(clientId);
-}
-
-export function abortPendingUpload(clientId: string): void {
-  const controller = uploadAbortControllers.get(clientId);
-  if (controller) {
-    controller.abort();
-    uploadAbortControllers.delete(clientId);
-  }
-}
 
 interface ChatUiState {
   activeConversationId: string | null;
+  removedConversationIds: string[];
   mobileView: 'list' | 'thread';
   detailsOpenDesktop: boolean;
   detailsOpenSheet: boolean;
@@ -34,6 +21,7 @@ interface ChatUiState {
   passwordDialogOpen: boolean;
   pendingUnlockedAction: (() => void) | null;
   setActiveConversation: (id: string | null) => void;
+  markConversationRemoved: (id: string) => void;
   setMobileView: (view: 'list' | 'thread') => void;
   toggleDetailsDesktop: () => void;
   setDetailsOpenSheet: (open: boolean) => void;
@@ -56,6 +44,7 @@ interface ChatUiState {
 
 export const useChatStore = create<ChatUiState>((set, get) => ({
   activeConversationId: null,
+  removedConversationIds: [],
   mobileView: 'list',
   detailsOpenDesktop: false,
   detailsOpenSheet: false,
@@ -69,7 +58,24 @@ export const useChatStore = create<ChatUiState>((set, get) => ({
   pendingUnlockedAction: null,
 
   setActiveConversation: (id) => {
-    set({ activeConversationId: id, mobileView: id ? 'thread' : 'list', detailsOpenSheet: false });
+    set((s) => ({
+      activeConversationId: id,
+      removedConversationIds: id
+        ? s.removedConversationIds.filter((item) => item !== id)
+        : s.removedConversationIds,
+      mobileView: id ? 'thread' : 'list',
+      detailsOpenSheet: false,
+    }));
+  },
+  markConversationRemoved: (id) => {
+    set((s) => ({
+      removedConversationIds: s.removedConversationIds.includes(id)
+        ? s.removedConversationIds
+        : [...s.removedConversationIds, id],
+      activeConversationId: s.activeConversationId === id ? null : s.activeConversationId,
+      mobileView: s.activeConversationId === id ? 'list' : s.mobileView,
+      detailsOpenSheet: s.activeConversationId === id ? false : s.detailsOpenSheet,
+    }));
   },
   setMobileView: (view) => {
     set({ mobileView: view });
@@ -171,11 +177,11 @@ export const useChatStore = create<ChatUiState>((set, get) => ({
     if (fn) fn();
   },
   resetChatSession: () => {
-    for (const controller of uploadAbortControllers.values()) controller.abort();
-    uploadAbortControllers.clear();
+    abortAllPendingUploads();
     clearConversationKeyCache();
     set({
       activeConversationId: null,
+      removedConversationIds: [],
       mobileView: 'list',
       detailsOpenDesktop: false,
       detailsOpenSheet: false,

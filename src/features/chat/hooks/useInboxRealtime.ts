@@ -1,6 +1,7 @@
 import { REALTIME_SUBSCRIBE_STATES } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { useChatStore } from '@/features/chat/hooks/useChatStore';
 import { supabase } from '@/lib/supabase';
 
 export function useInboxRealtime(userId: string | null) {
@@ -15,7 +16,17 @@ export function useInboxRealtime(userId: string | null) {
       .on('broadcast', { event: 'inbox_message' }, () => {
         void queryClient.invalidateQueries({ queryKey: ['conversations', userId] });
       })
-      .on('broadcast', { event: 'conversation_removed' }, () => {
+      .on('broadcast', { event: 'conversation_added' }, () => {
+        void queryClient.invalidateQueries({ queryKey: ['conversations', userId] });
+      })
+      .on('broadcast', { event: 'conversation_updated' }, () => {
+        void queryClient.invalidateQueries({ queryKey: ['conversations', userId] });
+      })
+      .on('broadcast', { event: 'conversation_removed' }, (msg) => {
+        const payload = msg.payload as { conversation_id?: string } | null;
+        if (payload?.conversation_id) {
+          useChatStore.getState().markConversationRemoved(payload.conversation_id);
+        }
         void queryClient.invalidateQueries({ queryKey: ['conversations', userId] });
       });
 

@@ -52,6 +52,21 @@ export type PublicFunctions = {
     Args: { p_message_id: number };
     Returns: string[];
   };
+  get_conversation_members: {
+    Args: { p_conversation_id: string };
+    Returns: {
+      avatar_path: string | null;
+      display_name: string;
+      has_public_key: boolean;
+      joined_at: string;
+      last_delivered_message_id: number | null;
+      last_read_message_id: number | null;
+      last_seen_at: string | null;
+      role: PublicEnums['conversation_role'];
+      user_id: string;
+      username: string;
+    }[];
+  };
   get_or_create_direct: {
     Args: {
       p_my_iv?: string;
@@ -61,6 +76,10 @@ export type PublicFunctions = {
       p_other_wrapped_key?: string;
     };
     Returns: string;
+  };
+  group_needs_key_rotation: {
+    Args: { p_conversation_id: string };
+    Returns: boolean;
   };
   list_conversations: {
     Args: Record<PropertyKey, never>;
@@ -102,6 +121,9 @@ export type PublicFunctions = {
   remove_member: {
     Args: {
       p_conversation_id: string;
+      p_system_ciphertext?: string;
+      p_system_client_id?: string;
+      p_system_iv?: string;
       p_user_id: string;
       p_wrapped_keys?: Json;
     };
@@ -123,5 +145,17 @@ export type PublicFunctions = {
       id: string;
       username: string;
     }[];
+  };
+  transfer_group_ownership: {
+    Args: { p_conversation_id: string; p_new_owner_id: string };
+    Returns: undefined;
+  };
+  update_group_member_role: {
+    Args: {
+      p_conversation_id: string;
+      p_role: PublicEnums['conversation_role'];
+      p_user_id: string;
+    };
+    Returns: undefined;
   };
 };

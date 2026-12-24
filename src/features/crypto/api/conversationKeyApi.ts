@@ -7,7 +7,26 @@ import {
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
 import { supabase } from '@/lib/supabase';
 
-export async function ensureConversationKey(params: {
+const inFlightEnsureKey = new Map<string, Promise<{ keyVersion: number; key: CryptoKey }>>();
+
+export function ensureConversationKey(params: {
+  conversationId: string;
+  myUserId: string;
+  myIdentity: UnlockedIdentity;
+  forceRotate?: boolean;
+}): Promise<{ keyVersion: number; key: CryptoKey }> {
+  const existing = inFlightEnsureKey.get(params.conversationId);
+  if (existing) {
+    return existing.then(() => ensureConversationKeyInner({ ...params, forceRotate: false }));
+  }
+  const run = ensureConversationKeyInner(params).finally(() => {
+    inFlightEnsureKey.delete(params.conversationId);
+  });
+  inFlightEnsureKey.set(params.conversationId, run);
+  return run;
+}
+
+async function ensureConversationKeyInner(params: {
   conversationId: string;
   myUserId: string;
   myIdentity: UnlockedIdentity;
@@ -37,23 +56,34 @@ export async function ensureConversationKey(params: {
       throw myKeyRes.error;
     }
 
-    if (myKeyRes.data && !forceRotate) {
-      const wrapperId = myKeyRes.data.wrapped_by ?? myUserId;
-      const wrapperKeys = await fetchPublicKeysForUsers([wrapperId]);
-      const wrapperJwk = wrapperKeys.get(wrapperId) ?? myIdentity.publicJwk;
-      try {
-        const unwrapped = await unwrapConversationKey(
-          myKeyRes.data.wrapped_key,
-          myKeyRes.data.iv,
-          myIdentity.privateKey,
-          wrapperJwk,
-          conversationId,
-          currentVersion,
-        );
-        return { keyVersion: currentVersion, key: unwrapped };
-      } catch {
-        if (attempt > 0) {
-          throw new Error('Unable to unwrap conversation key after rotation.');
+    if (myKeyRes.data && (!forceRotate || attempt > 0)) {
+      const needsRotation =
+        attempt === 0 && !forceRotate
+          ? (
+              await supabase.rpc('group_needs_key_rotation', {
+                p_conversation_id: conversationId,
+              })
+            ).data === true
+          : false;
+
+      if (!needsRotation) {
+        const wrapperId = myKeyRes.data.wrapped_by ?? myUserId;
+        const wrapperKeys = await fetchPublicKeysForUsers([wrapperId]);
+        const wrapperJwk = wrapperKeys.get(wrapperId) ?? myIdentity.publicJwk;
+        try {
+          const unwrapped = await unwrapConversationKey(
+            myKeyRes.data.wrapped_key,
+            myKeyRes.data.iv,
+            myIdentity.privateKey,
+            wrapperJwk,
+            conversationId,
+            currentVersion,
+          );
+          return { keyVersion: currentVersion, key: unwrapped };
+        } catch {
+          if (attempt > 0) {
+            throw new Error('Unable to unwrap conversation key after rotation.');
+          }
         }
       }
     }
@@ -118,4 +148,20 @@ export async function ensureConversationKey(params: {
   }
 
   throw new Error('Failed to synchronize conversation key rotation.');
+}
+
+export async function hasMyConversationKeyApi(
+  conversationId: string,
+  keyVersion: number,
+  myUserId: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('conversation_keys')
+    .select('key_version')
+    .eq('conversation_id', conversationId)
+    .eq('key_version', keyVersion)
+    .eq('user_id', myUserId)
+    .maybeSingle();
+  if (error) return false;
+  return Boolean(data);
 }

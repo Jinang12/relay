@@ -1,7 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { showToast } from '@/components/ui/toastStore';
 import { prepareFileAttachment } from '@/features/chat/lib/attachmentPrep';
 import type { StagedAttachmentInput } from '@/features/chat/types/chatTypes';
+
+export function useTextareaAutoHeight(
+  ref: RefObject<HTMLTextAreaElement | null>,
+  draft: string,
+  conversationId: string,
+) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${String(Math.min(el.scrollHeight, 136))}px`;
+  }, [ref, draft, conversationId]);
+}
 
 export function useComposerTyping(
   conversationId: string,

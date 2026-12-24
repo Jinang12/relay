@@ -1,9 +1,8 @@
 import { WifiOff } from 'lucide-react';
 import { LayoutGroup } from 'motion/react';
 import { useState } from 'react';
-import { Sheet } from '@/components/ui/Sheet';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { ContactDetailsContent } from '@/features/chat/components/ContactDetailsContent';
+import { ChatDetailsSheet } from '@/features/chat/components/ChatDetailsSheet';
 import { DesktopChatContainer } from '@/features/chat/components/DesktopChatContainer';
 import { ForwardMessageDialog } from '@/features/chat/components/ForwardMessageDialog';
 import { MobileChatContainer } from '@/features/chat/components/MobileChatContainer';
@@ -110,6 +109,9 @@ export function ChatShell() {
               onRequirePassword={openPasswordPrompt}
               onPeerOnlineChange={setPeerOnline}
               onForwardMessage={setForwardMessage}
+              onLeftGroup={() => {
+                setActiveConversation(null);
+              }}
             />
           ) : (
             <MobileChatContainer
@@ -139,23 +141,19 @@ export function ChatShell() {
         </div>
       </LayoutGroup>
 
-      {activeChat && (
-        <Sheet
-          open={detailsOpenSheet}
-          onOpenChange={setDetailsOpenSheet}
-          side="right"
-          title="Contact details"
-          description="Chat theme and privacy verification"
-        >
-          <ContactDetailsContent
-            chat={activeChat}
-            myUserId={userId}
-            myIdentity={identity}
-            isPeerOnline={peerOnline}
-            onRequirePassword={openPasswordPrompt}
-          />
-        </Sheet>
-      )}
+      <ChatDetailsSheet
+        activeChat={activeChat}
+        open={detailsOpenSheet}
+        onOpenChange={setDetailsOpenSheet}
+        userId={userId}
+        identity={identity}
+        peerOnline={peerOnline}
+        onRequirePassword={openPasswordPrompt}
+        onLeftGroup={() => {
+          setDetailsOpenSheet(false);
+          setActiveConversation(null);
+        }}
+      />
 
       <NewChatDialog
         open={newChatOpen}
