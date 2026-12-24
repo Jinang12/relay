@@ -1,6 +1,8 @@
+import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { SuccessTickView } from '@/components/ui/SuccessTickView';
 import { showToast } from '@/components/ui/toastStore';
 import { ChatPasswordFields } from '@/features/crypto/components/ChatPasswordFields';
 import { ResetKeysDialog } from '@/features/crypto/components/ResetKeysDialog';
@@ -14,6 +16,7 @@ import {
   passphraseSetupSchema,
   unlockPassphraseSchema,
 } from '@/features/crypto/types/cryptoTypes';
+import { STEP_SLIDE_MOTION, TRANSITION_FAST_FADE } from '@/lib/motion';
 import { useOnlineStatus } from '@/lib/online';
 
 export interface ChatPasswordDialogProps {
@@ -42,6 +45,7 @@ export function ChatPasswordDialog({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [stepDone, setStepDone] = useState(false);
 
   function resetFormState() {
     setPassword('');
@@ -49,6 +53,16 @@ export function ChatPasswordDialog({
     setAcknowledgedLoss(false);
     setFieldErrors({});
     setFormError(null);
+    setStepDone(false);
+  }
+
+  function finishWithTick() {
+    setStepDone(true);
+    window.setTimeout(() => {
+      resetFormState();
+      onUnlocked?.();
+      onOpenChange(false);
+    }, 220);
   }
 
   async function handleSubmit() {
@@ -76,9 +90,7 @@ export function ChatPasswordDialog({
       }
       try {
         await setupMutation.mutateAsync(parsed.data.passphrase);
-        resetFormState();
-        onUnlocked?.();
-        onOpenChange(false);
+        finishWithTick();
       } catch (err: unknown) {
         setFormError(mapCryptoError(err));
       }
@@ -102,14 +114,24 @@ export function ChatPasswordDialog({
         passphrase: parsed.data.passphrase,
         payload: userKeysQuery.data,
       });
-      resetFormState();
       showToast({ title: 'Chats unlocked', tone: 'success' });
-      onUnlocked?.();
-      onOpenChange(false);
+      finishWithTick();
     } catch (err: unknown) {
       setFormError(mapCryptoError(err));
     }
   }
+
+  const stepKey = userKeysQuery.isLoading ? 'loading' : stepDone ? 'done' : isSetupMode ? 'setup' : 'unlock';
+  const dialogTitle = userKeysQuery.isLoading
+    ? 'Checking chat access'
+    : isSetupMode
+      ? 'Create a chat password'
+      : 'Enter your chat password';
+  const dialogDescription = userKeysQuery.isLoading
+    ? 'Loading your chat settings...'
+    : isSetupMode
+      ? 'Your chat password keeps messages private across devices — if lost, past chats cannot be recovered.'
+      : 'Enter your chat password once on this device to open your private messages.';
 
   return (
     <>
@@ -119,59 +141,45 @@ export function ChatPasswordDialog({
           if (!next) resetFormState();
           onOpenChange(next);
         }}
-        title={
-          userKeysQuery.isLoading
-            ? 'Checking chat access'
-            : isSetupMode
-              ? 'Create a chat password'
-              : 'Enter your chat password'
-        }
-        description={
-          userKeysQuery.isLoading
-            ? 'Loading your chat settings...'
-            : isSetupMode
-              ? 'Your chat password keeps messages private across devices — if lost, past chats cannot be recovered.'
-              : 'Enter your chat password once on this device to open your private messages.'
-        }
+        title={dialogTitle}
+        description={dialogDescription}
       >
-        {userKeysQuery.isLoading ? (
-          <div className="flex flex-col gap-3 py-2">
-            <Skeleton className="h-11 w-full" />
-            <Skeleton className="h-11 w-full" />
-          </div>
-        ) : (
-          <ChatPasswordFields
-            isSetupMode={isSetupMode}
-            isOnline={isOnline}
-            busy={setupMutation.isPending || unlockMutation.isPending}
-            password={password}
-            confirmPassword={confirmPassword}
-            acknowledgedLoss={acknowledgedLoss}
-            fieldErrors={fieldErrors}
-            formError={formError}
-            onPasswordChange={setPassword}
-            onConfirmChange={setConfirmPassword}
-            onAcknowledgedChange={setAcknowledgedLoss}
-            onForgotClick={() => {
-              onOpenChange(false);
-              setResetOpen(true);
-            }}
-            onSubmit={() => {
-              void handleSubmit();
-            }}
-          />
-        )}
+        <AnimatePresence mode="wait" initial={false}>
+          {stepKey === 'loading' ? (
+            <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={TRANSITION_FAST_FADE} className="flex flex-col gap-3 py-2">
+              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-11 w-full" />
+            </motion.div>
+          ) : stepKey === 'done' ? (
+            <SuccessTickView key="done" label="Chats ready" />
+          ) : (
+            <motion.div key={stepKey} initial={STEP_SLIDE_MOTION.initial} animate={STEP_SLIDE_MOTION.animate} exit={STEP_SLIDE_MOTION.exit} transition={TRANSITION_FAST_FADE}>
+              <ChatPasswordFields
+                isSetupMode={isSetupMode}
+                isOnline={isOnline}
+                busy={setupMutation.isPending || unlockMutation.isPending}
+                password={password}
+                confirmPassword={confirmPassword}
+                acknowledgedLoss={acknowledgedLoss}
+                fieldErrors={fieldErrors}
+                formError={formError}
+                onPasswordChange={setPassword}
+                onConfirmChange={setConfirmPassword}
+                onAcknowledgedChange={setAcknowledgedLoss}
+                onForgotClick={() => {
+                  onOpenChange(false);
+                  setResetOpen(true);
+                }}
+                onSubmit={() => {
+                  void handleSubmit();
+                }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </Dialog>
 
-      <ResetKeysDialog
-        open={resetOpen}
-        onOpenChange={setResetOpen}
-        userId={userId}
-        isOnline={isOnline}
-        onSuccess={() => {
-          onUnlocked?.();
-        }}
-      />
+      <ResetKeysDialog open={resetOpen} onOpenChange={setResetOpen} userId={userId} isOnline={isOnline} onSuccess={() => { onUnlocked?.(); }} />
     </>
   );
 }

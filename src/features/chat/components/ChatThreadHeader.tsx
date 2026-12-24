@@ -4,6 +4,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { formatLastSeenLabel } from '@/features/chat/lib/chatFormatters';
+import { SPRING_SOFT } from '@/lib/motion';
 
 export interface ChatThreadHeaderProps {
   conversationId: string;
@@ -45,8 +46,8 @@ export function ChatThreadHeader({
 
   return (
     <>
-      <header className="flex items-center justify-between gap-3 border-b border-line px-3 py-2.5 sm:px-5">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
           {showBackButton && (
             <IconButton
               label="Back to chats"
@@ -54,7 +55,11 @@ export function ChatThreadHeader({
               icon={<ArrowLeft className="h-5 w-5" />}
             />
           )}
-          <motion.div layoutId={`chat-avatar-${conversationId}`} className="shrink-0">
+          <motion.div
+            layoutId={showBackButton ? undefined : `chat-avatar-${conversationId}`}
+            transition={SPRING_SOFT}
+            className="shrink-0"
+          >
             <Avatar
               name={displayName}
               src={avatarUrl}
@@ -67,11 +72,11 @@ export function ChatThreadHeader({
               {displayName}
             </h2>
             <div className="flex items-center gap-1.5 text-[12px] leading-[16px] text-muted">
-              <span>{statusSubtitle}</span>
+              <span className="truncate">{statusSubtitle}</span>
               <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex shrink-0 items-center gap-1">
                 <Lock className="h-3 w-3 text-success" aria-hidden="true" />
-                <span>Messages are private</span>
+                <span>Private</span>
               </span>
             </div>
           </div>
@@ -85,7 +90,7 @@ export function ChatThreadHeader({
       </header>
 
       {isLocked && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-4 py-2.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-2 text-[13px] leading-[18px] text-ink">
             <Lock className="h-4 w-4 text-accent" aria-hidden="true" />
             <span>Enter your chat password to read and send private messages.</span>

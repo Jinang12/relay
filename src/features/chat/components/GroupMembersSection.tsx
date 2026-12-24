@@ -1,7 +1,9 @@
 import { UserPlus } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/Button';
 import { GroupMemberRow } from '@/features/chat/components/GroupMemberRow';
 import type { GroupMemberInfo, GroupRole } from '@/features/chat/types/chatTypes';
+import { SPRING_SNAPPY } from '@/lib/motion';
 
 export function GroupMembersSection({
   members,
@@ -42,19 +44,29 @@ export function GroupMembersSection({
         )}
       </div>
       <div className="flex flex-col">
-        {members.map((member) => (
-          <GroupMemberRow
-            key={member.userId}
-            member={member}
-            isSelf={member.userId === myUserId}
-            myRole={myRole}
-            latestMessageId={latestMessageId}
-            disabled={busy}
-            onSetRole={onSetRole}
-            onTransferOwnership={onTransferOwnership}
-            onRemove={onRemove}
-          />
-        ))}
+        <AnimatePresence initial={false}>
+          {members.map((member) => (
+            <motion.div
+              key={member.userId}
+              layout="position"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              transition={SPRING_SNAPPY}
+            >
+              <GroupMemberRow
+                member={member}
+                isSelf={member.userId === myUserId}
+                myRole={myRole}
+                latestMessageId={latestMessageId}
+                disabled={busy}
+                onSetRole={onSetRole}
+                onTransferOwnership={onTransferOwnership}
+                onRemove={onRemove}
+              />
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </div>
   );

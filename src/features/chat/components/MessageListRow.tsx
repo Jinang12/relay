@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import { MessageBubble } from '@/features/chat/components/MessageBubble';
 import { PendingMessageRow } from '@/features/chat/components/PendingMessageRow';
 import type { TimelineRow } from '@/features/chat/lib/groupMessageHelpers';
@@ -6,6 +7,7 @@ import type {
   GroupMemberInfo,
   PendingMessage,
 } from '@/features/chat/types/chatTypes';
+import { TRANSITION_FADE } from '@/lib/motion';
 
 export function MessageListRow({
   item,
@@ -19,6 +21,8 @@ export function MessageListRow({
   memberById,
   groupReadLabels,
   starredMessageIds,
+  highlightedMessageId,
+  isScrolling,
   onReply,
   onCopy,
   onForward,
@@ -42,6 +46,8 @@ export function MessageListRow({
   memberById: Map<string, GroupMemberInfo>;
   groupReadLabels: Map<number, string>;
   starredMessageIds?: Set<number>;
+  highlightedMessageId?: number | null;
+  isScrolling?: boolean;
   onReply: (message: DecryptedMessage) => void;
   onCopy: (message: DecryptedMessage) => void;
   onForward: (message: DecryptedMessage) => void;
@@ -56,11 +62,15 @@ export function MessageListRow({
 }) {
   if (item.kind === 'date') {
     return (
-      <div className="my-4 flex justify-center">
+      <motion.div
+        animate={{ opacity: isScrolling ? 0.55 : 1 }}
+        transition={TRANSITION_FADE}
+        className="my-4 flex justify-center"
+      >
         <span className="rounded-full border border-line bg-surface px-3 py-1 text-[12px] leading-[16px] font-medium text-muted">
           {item.label}
         </span>
-      </div>
+      </motion.div>
     );
   }
 
@@ -96,6 +106,7 @@ export function MessageListRow({
       message={item.message}
       isOwn={item.message.senderId === myUserId}
       isStarred={starredMessageIds?.has(item.message.id)}
+      isHighlighted={highlightedMessageId === item.message.id}
       groupedWithPrev={item.groupedWithPrev}
       senderName={sender?.displayName ?? peerName}
       senderAvatarPath={sender?.avatarPath}

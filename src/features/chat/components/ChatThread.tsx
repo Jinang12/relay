@@ -73,7 +73,7 @@ export function ChatThread({
             });
           });
       }}
-      className="relative flex h-full min-w-0 flex-1 flex-col bg-surface"
+      className="relative flex h-full min-w-0 flex-1 flex-col bg-canvas/35"
     >
       {draggingFile && (
         <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-[12px] border-2 border-dashed border-accent bg-surface/90 text-[15px] font-semibold text-accent">

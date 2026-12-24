@@ -1,7 +1,8 @@
-import { Paperclip, Smile } from 'lucide-react';
-import type { RefObject } from 'react';
-import { IconButton } from '@/components/ui/IconButton';
+import { Paperclip, Plus, Smile } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useState, type RefObject } from 'react';
 import { ComposerSendButton } from '@/features/chat/components/ComposerSendButton';
+import { BUTTON_TAP, COMPOSER_MENU_MOTION, SPRING_POP, SPRING_SNAPPY } from '@/lib/motion';
 
 interface ComposerInputRowProps {
   draft: string;
@@ -36,20 +37,70 @@ export function ComposerInputRow({
   onSpecialKeyDown,
   onStartRecording,
 }: ComposerInputRowProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
-    <div className="flex items-end gap-1.5">
-      {!isEditing && (
-        <IconButton
-          label="Attach photo or file"
-          onClick={onOpenFile}
-          icon={<Paperclip className="h-5 w-5" />}
-        />
-      )}
-      <IconButton
-        label="Choose emoji"
-        onClick={onToggleEmoji}
-        icon={<Smile className="h-5 w-5" />}
-      />
+    <div className="relative flex items-end gap-2">
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            initial={COMPOSER_MENU_MOTION.initial}
+            animate={COMPOSER_MENU_MOTION.animate}
+            exit={COMPOSER_MENU_MOTION.exit}
+            transition={SPRING_POP}
+            style={{ transformOrigin: 'bottom left' }}
+            className="absolute bottom-14 left-0 z-30 flex items-center gap-1 rounded-[12px] border border-line bg-surface p-1.5 shadow-overlay"
+          >
+            {!isEditing && (
+              <motion.button
+                type="button"
+                whileTap={BUTTON_TAP}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenFile();
+                }}
+                className="flex min-h-11 items-center gap-2 rounded-[6px] px-3 text-[13px] font-medium text-ink hover:bg-surface-subtle"
+              >
+                <Paperclip className="h-4 w-4 text-accent" aria-hidden="true" />
+                <span>Photo or file</span>
+              </motion.button>
+            )}
+            <motion.button
+              type="button"
+              whileTap={BUTTON_TAP}
+              onClick={() => {
+                setMenuOpen(false);
+                onToggleEmoji();
+              }}
+              className="flex min-h-11 items-center gap-2 rounded-[6px] px-3 text-[13px] font-medium text-ink hover:bg-surface-subtle"
+            >
+              <Smile className="h-4 w-4 text-accent" aria-hidden="true" />
+              <span>Emoji</span>
+            </motion.button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <motion.button
+        type="button"
+        aria-label="Add attachment"
+        aria-expanded={menuOpen}
+        whileTap={BUTTON_TAP}
+        transition={SPRING_SNAPPY}
+        onClick={() => {
+          setMenuOpen((prev) => !prev);
+        }}
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-canvas text-ink hover:bg-surface-subtle"
+      >
+        <motion.span
+          animate={{ rotate: menuOpen ? 45 : 0 }}
+          transition={SPRING_POP}
+          className="inline-flex"
+          aria-hidden="true"
+        >
+          <Plus className="h-5 w-5" />
+        </motion.span>
+      </motion.button>
 
       <textarea
         ref={textareaRef}
@@ -81,7 +132,7 @@ export function ComposerInputRow({
             onSubmit();
           }
         }}
-        className="min-h-11 max-h-[136px] flex-1 resize-none rounded-[16px] border border-line bg-canvas px-4 py-2.5 text-[15px] leading-[22px] text-ink placeholder:text-muted focus:border-accent focus:outline-none disabled:opacity-60"
+        className="min-h-11 max-h-[136px] flex-1 resize-none rounded-[20px] border border-line bg-canvas px-4 py-2.5 text-[15px] leading-[22px] text-ink placeholder:text-muted focus:border-accent focus:outline-none disabled:opacity-60"
       />
 
       <ComposerSendButton

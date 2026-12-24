@@ -1,4 +1,5 @@
 import { LogOut, Moon, Sun } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
@@ -8,6 +9,7 @@ import { useAuth } from '@/features/auth/hooks/useAuth';
 import { mapAuthError } from '@/features/auth/types/authTypes';
 import { AccountPasswordCard } from '@/features/profile/components/AccountPasswordCard';
 import { SettingsShell } from '@/features/profile/components/SettingsShell';
+import { SPRING_SNAPPY } from '@/lib/motion';
 import { useOnlineStatus } from '@/lib/online';
 import { useThemeStore } from '@/lib/theme';
 
@@ -62,27 +64,45 @@ export function AccountSettingsPage() {
               Choose light or dark theme for this device.
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant={theme === 'light' ? 'primary' : 'secondary'}
-              size="sm"
-              icon={<Sun className="h-4 w-4" />}
-              onClick={() => {
-                setTheme('light');
-              }}
-            >
-              Light
-            </Button>
-            <Button
-              variant={theme === 'dark' ? 'primary' : 'secondary'}
-              size="sm"
-              icon={<Moon className="h-4 w-4" />}
-              onClick={() => {
-                setTheme('dark');
-              }}
-            >
-              Dark
-            </Button>
+          <div
+            role="radiogroup"
+            aria-label="Theme"
+            className="grid grid-cols-2 gap-1 rounded-[8px] border border-line bg-canvas p-1"
+          >
+            {(
+              [
+                { id: 'light', label: 'Light', icon: Sun },
+                { id: 'dark', label: 'Dark', icon: Moon },
+              ] as const
+            ).map((option) => {
+              const active = theme === option.id;
+              const Icon = option.icon;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    setTheme(option.id);
+                  }}
+                  className={`relative inline-flex min-h-11 items-center justify-center gap-2 rounded-[6px] px-3 text-[13px] font-medium cursor-pointer ${
+                    active ? 'text-accent-ink' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="appearance-pill"
+                      transition={SPRING_SNAPPY}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-[6px] bg-accent"
+                    />
+                  )}
+                  <Icon className="relative z-10 h-4 w-4" aria-hidden="true" />
+                  <span className="relative z-10">{option.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>

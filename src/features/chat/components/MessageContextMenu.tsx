@@ -1,11 +1,13 @@
 import { Copy, Flag, Forward, Pencil, Reply, Star, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect } from 'react';
+import { SPRING_POP } from '@/lib/motion';
 
 const MENU_REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🙏'];
 
 export interface MessageContextMenuProps {
   open: boolean;
+  origin?: string;
   onClose: () => void;
   hasText: boolean;
   canEdit: boolean;
@@ -24,6 +26,7 @@ export interface MessageContextMenuProps {
 
 export function MessageContextMenu({
   open,
+  origin = 'top left',
   onClose,
   hasText,
   canEdit,
@@ -61,14 +64,15 @@ export function MessageContextMenu({
         <motion.div
           role="menu"
           aria-label="Message actions"
-          initial={{ opacity: 0, scale: 0.94, y: 4 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.94, y: 4 }}
-          transition={{ type: 'spring', stiffness: 460, damping: 28 }}
+          style={{ transformOrigin: origin }}
+          initial={{ opacity: 0, scale: 0.78 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.78 }}
+          transition={SPRING_POP}
           onClick={(e) => {
             e.stopPropagation();
           }}
-          className="z-40 mt-1 flex w-52 flex-col gap-1 rounded-[6px] border border-line bg-surface p-1.5 shadow-[var(--shadow-overlay)]"
+          className="z-40 mt-1 flex w-52 flex-col gap-1 rounded-[12px] border border-line bg-surface p-1.5 shadow-overlay"
         >
           <div className="flex items-center justify-between border-b border-line pb-1">
             {MENU_REACTIONS.map((emoji) => (

@@ -1,12 +1,15 @@
 import { MessageSquare } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ChatSidebar } from '@/features/chat/components/ChatSidebar';
 import { ChatThread } from '@/features/chat/components/ChatThread';
 import { ContactDetailsContent } from '@/features/chat/components/ContactDetailsContent';
+import { DesktopNavRail } from '@/features/chat/components/DesktopNavRail';
 import { GroupDetailsContent } from '@/features/chat/components/GroupDetailsContent';
 import type { ConversationSummary, DecryptedMessage } from '@/features/chat/types/chatTypes';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
+import { DETAILS_PANEL_SLIDE, SPRING_SOFT } from '@/lib/motion';
 
 export function DesktopChatContainer({
   conversations,
@@ -61,6 +64,12 @@ export function DesktopChatContainer({
 }) {
   return (
     <>
+      <DesktopNavRail
+        userId={userId}
+        onOpenCommandPalette={onOpenCommandPalette}
+        onOpenStarred={onOpenStarred}
+      />
+
       <div className="w-[320px] shrink-0 border-r border-line">
         <ChatSidebar
           conversations={conversations}
@@ -94,7 +103,7 @@ export function DesktopChatContainer({
           onForwardMessage={onForwardMessage}
         />
       ) : (
-        <main className="flex flex-1 items-center justify-center bg-canvas p-6">
+        <main className="flex flex-1 items-center justify-center bg-canvas p-8">
           <EmptyState
             className="max-w-md"
             icon={<MessageSquare className="h-5 w-5" />}
@@ -109,32 +118,41 @@ export function DesktopChatContainer({
         </main>
       )}
 
-      {isDesktop && activeChat && detailsOpenDesktop && (
-        <aside className="w-[300px] shrink-0 overflow-y-auto border-l border-line bg-surface">
-          {activeChat.type === 'group' ? (
-            <GroupDetailsContent
-              key={activeChat.conversationId}
-              chat={activeChat}
-              myUserId={userId}
-              myIdentity={identity}
-              onRequirePassword={() => {
-                onRequirePassword();
-              }}
-              onLeftGroup={onLeftGroup}
-            />
-          ) : (
-            <ContactDetailsContent
-              chat={activeChat}
-              myUserId={userId}
-              myIdentity={identity}
-              isPeerOnline={peerOnline}
-              onRequirePassword={() => {
-                onRequirePassword();
-              }}
-            />
-          )}
-        </aside>
-      )}
+      <AnimatePresence initial={false}>
+        {isDesktop && activeChat && detailsOpenDesktop && (
+          <motion.aside
+            key={activeChat.conversationId}
+            initial={DETAILS_PANEL_SLIDE.initial}
+            animate={DETAILS_PANEL_SLIDE.animate}
+            exit={DETAILS_PANEL_SLIDE.exit}
+            transition={SPRING_SOFT}
+            className="w-[300px] shrink-0 overflow-y-auto border-l border-line bg-surface"
+          >
+            {activeChat.type === 'group' ? (
+              <GroupDetailsContent
+                key={activeChat.conversationId}
+                chat={activeChat}
+                myUserId={userId}
+                myIdentity={identity}
+                onRequirePassword={() => {
+                  onRequirePassword();
+                }}
+                onLeftGroup={onLeftGroup}
+              />
+            ) : (
+              <ContactDetailsContent
+                chat={activeChat}
+                myUserId={userId}
+                myIdentity={identity}
+                isPeerOnline={peerOnline}
+                onRequirePassword={() => {
+                  onRequirePassword();
+                }}
+              />
+            )}
+          </motion.aside>
+        )}
+      </AnimatePresence>
     </>
   );
 }

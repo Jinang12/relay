@@ -1,9 +1,14 @@
+import { motion } from 'motion/react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { BUTTON_TAP, SPRING_SNAPPY } from '@/lib/motion';
 
 type IconButtonVariant = 'default' | 'ghost' | 'primary' | 'danger';
 
-export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface IconButtonProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart'
+> {
   label: string;
   icon: ReactNode;
   variant?: IconButtonVariant;
@@ -21,17 +26,21 @@ export function IconButton({
   label,
   icon,
   variant = 'ghost',
+  disabled,
   className,
   type = 'button',
   ...props
 }: IconButtonProps) {
   return (
-    <button
+    <motion.button
       type={type}
+      disabled={disabled}
       aria-label={label}
       title={label}
+      whileTap={disabled ? undefined : BUTTON_TAP}
+      transition={SPRING_SNAPPY}
       className={cn(
-        'inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[6px] transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[6px] transition-opacity duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
         variantClasses[variant],
         className,
       )}
@@ -40,6 +49,6 @@ export function IconButton({
       <span className="inline-flex items-center justify-center" aria-hidden="true">
         {icon}
       </span>
-    </button>
+    </motion.button>
   );
 }

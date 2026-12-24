@@ -1,5 +1,7 @@
 import { Send, Trash2 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { IconButton } from '@/components/ui/IconButton';
+import { BUTTON_TAP, RECORDING_PULSE_TRANSITION, SPRING_SNAPPY } from '@/lib/motion';
 
 function formatElapsed(ms: number): string {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
@@ -22,14 +24,21 @@ export function VoiceRecorderBar({
   onSend: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-[16px] border border-line bg-canvas px-3 py-1.5">
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={SPRING_SNAPPY}
+      className="flex items-center gap-2 rounded-[18px] border border-line bg-canvas px-3 py-1.5"
+    >
       <IconButton
         label="Cancel recording"
         onClick={onCancel}
         icon={<Trash2 className="h-4 w-4 text-danger" />}
       />
-      <span
-        className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-danger"
+      <motion.span
+        animate={{ scale: [1, 1.35, 1], opacity: [1, 0.45, 1] }}
+        transition={RECORDING_PULSE_TRANSITION}
+        className="h-2.5 w-2.5 shrink-0 rounded-full bg-danger"
         aria-hidden="true"
       />
       <span className="font-mono text-[13px] font-medium text-ink tabular-nums">
@@ -44,15 +53,17 @@ export function VoiceRecorderBar({
           />
         ))}
       </div>
-      <button
+      <motion.button
         type="button"
         aria-label="Send voice note"
+        whileTap={BUTTON_TAP}
+        transition={SPRING_SNAPPY}
         style={{ backgroundColor: themeColors.background, color: themeColors.ink }}
         onClick={onSend}
-        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
       >
         <Send className="h-4 w-4" aria-hidden="true" />
-      </button>
-    </div>
+      </motion.button>
+    </motion.div>
   );
 }

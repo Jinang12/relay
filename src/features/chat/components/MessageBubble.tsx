@@ -7,11 +7,13 @@ import { MessageContextMenu } from '@/features/chat/components/MessageContextMen
 import { useMessageBubbleGestures } from '@/features/chat/hooks/useMessageBubbleGestures';
 import type { DecryptedMessage } from '@/features/chat/types/chatTypes';
 import { useAvatarUrl } from '@/features/profile/hooks/useProfile';
+import { SPRING_POP } from '@/lib/motion';
 
 export interface MessageBubbleProps {
   message: DecryptedMessage;
   isOwn: boolean;
   isStarred?: boolean;
+  isHighlighted?: boolean;
   groupedWithPrev: boolean;
   senderName: string;
   senderAvatarPath?: string | null;
@@ -34,40 +36,23 @@ export interface MessageBubbleProps {
   onToggleReaction: (messageId: number, emoji: string, remove: boolean) => void;
 }
 
-export function MessageBubble({
-  message,
-  isOwn,
-  isStarred,
-  groupedWithPrev,
-  senderName,
-  senderAvatarPath,
-  fallbackAvatarUrl,
-  showSenderLabel,
-  replySenderName,
-  themeColors,
-  isReadByPeer,
-  readByLabel,
-  replyTarget,
-  myUserId,
-  onReply,
-  onCopy,
-  onForward,
-  onToggleStar,
-  onEdit,
-  onDelete,
-  onReport,
-  onJumpToReply,
-  onToggleReaction,
-}: MessageBubbleProps) {
+export function MessageBubble(props: MessageBubbleProps) {
+  const { message, isOwn, isStarred, groupedWithPrev } = props;
   const isDeleted = Boolean(message.deletedAt);
-  const canDelete = isOwn && !isDeleted;
-  const senderAvatarQuery = useAvatarUrl(!isOwn && !groupedWithPrev ? senderAvatarPath : null);
-  const resolvedAvatarUrl = senderAvatarQuery.data ?? fallbackAvatarUrl;
-  const gestures = useMessageBubbleGestures({ message, isOwn, isDeleted, onReply });
+  const senderAvatarQuery = useAvatarUrl(
+    !isOwn && !groupedWithPrev ? props.senderAvatarPath : null,
+  );
+  const resolvedAvatarUrl = senderAvatarQuery.data ?? props.fallbackAvatarUrl;
+  const gestures = useMessageBubbleGestures({
+    message,
+    isOwn,
+    isDeleted,
+    onReply: props.onReply,
+  });
 
   const initialAnim = message.isLive
     ? isOwn
-      ? { opacity: 0, scale: 0.92, y: 16 }
+      ? { opacity: 0, scale: 0.9, y: 18 }
       : { opacity: 0, x: -16 }
     : false;
 
@@ -75,14 +60,14 @@ export function MessageBubble({
     <motion.div
       initial={initialAnim}
       animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+      transition={SPRING_POP}
       className={`group flex w-full items-end gap-2 ${isOwn ? 'justify-end' : 'justify-start'} ${
         groupedWithPrev ? 'mt-1' : 'mt-4'
       }`}
     >
       {!isOwn && (
         <div className="w-8 shrink-0">
-          {!groupedWithPrev && <Avatar name={senderName} src={resolvedAvatarUrl} size="sm" />}
+          {!groupedWithPrev && <Avatar name={props.senderName} src={resolvedAvatarUrl} size="sm" />}
         </div>
       )}
 
@@ -95,10 +80,15 @@ export function MessageBubble({
         onContextMenu={(e) => {
           if (isDeleted) return;
           e.preventDefault();
-          gestures.openMenu();
+          gestures.openMenuAtPoint(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY);
         }}
         onPointerDown={(e) => {
-          gestures.startLongPress(e.pointerType);
+          gestures.startLongPress(
+            e.pointerType,
+            e.currentTarget.getBoundingClientRect(),
+            e.clientX,
+            e.clientY,
+          );
         }}
         onPointerUp={gestures.clearLongPress}
         onPointerCancel={gestures.clearLongPress}
@@ -112,14 +102,15 @@ export function MessageBubble({
           isOwn={isOwn}
           isDeleted={isDeleted}
           isStarred={isStarred}
-          senderLabel={showSenderLabel ? senderName : undefined}
-          replySenderName={replySenderName}
-          myUserId={myUserId}
-          replyTarget={replyTarget}
-          themeColors={themeColors}
-          isReadByPeer={isReadByPeer}
-          readByLabel={readByLabel}
-          onJumpToReply={onJumpToReply}
+          isHighlighted={props.isHighlighted}
+          senderLabel={props.showSenderLabel ? props.senderName : undefined}
+          replySenderName={props.replySenderName}
+          myUserId={props.myUserId}
+          replyTarget={props.replyTarget}
+          themeColors={props.themeColors}
+          isReadByPeer={props.isReadByPeer}
+          readByLabel={props.readByLabel}
+          onJumpToReply={props.onJumpToReply}
         />
 
         {!isDeleted && (
@@ -128,11 +119,11 @@ export function MessageBubble({
               <BubbleReactions
                 messageId={message.id}
                 reactions={message.reactions}
-                myUserId={myUserId}
+                myUserId={props.myUserId}
                 onReply={() => {
-                  onReply(message);
+                  props.onReply(message);
                 }}
-                onToggleReaction={onToggleReaction}
+                onToggleReaction={props.onToggleReaction}
               />
               <button
                 type="button"
@@ -142,10 +133,10 @@ export function MessageBubble({
                   if (gestures.menuOpen) {
                     gestures.setMenuOpen(false);
                   } else {
-                    gestures.openMenu();
+                    gestures.openMenu(isOwn ? 'top right' : 'top left');
                   }
                 }}
-                className="mt-0.5 inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-muted transition-opacity hover:bg-surface-subtle hover:text-ink sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                className="mt-0.5 inline-flex h-8 w-8 items-center justify-center rounded-[6px] text-muted transition-opacity opacity-0 hover:bg-surface-subtle hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100"
               >
                 <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -153,40 +144,41 @@ export function MessageBubble({
 
             <MessageContextMenu
               open={gestures.menuOpen}
+              origin={gestures.menuOrigin}
               onClose={() => {
                 gestures.setMenuOpen(false);
               }}
               hasText={Boolean(message.text)}
               canEdit={gestures.canEditMenu}
-              canDelete={canDelete}
+              canDelete={isOwn && !isDeleted}
               isStarred={Boolean(isStarred)}
-              canReport={!isOwn && Boolean(onReport)}
+              canReport={!isOwn && Boolean(props.onReport)}
               onReply={() => {
-                onReply(message);
+                props.onReply(message);
               }}
               onCopy={() => {
-                onCopy(message);
+                props.onCopy(message);
               }}
               onForward={() => {
-                onForward(message);
+                props.onForward(message);
               }}
               onToggleStar={() => {
-                onToggleStar?.(message);
+                props.onToggleStar?.(message);
               }}
               onEdit={() => {
-                onEdit(message);
+                props.onEdit(message);
               }}
               onDelete={() => {
-                onDelete(message);
+                props.onDelete(message);
               }}
               onReport={() => {
-                onReport?.(message);
+                props.onReport?.(message);
               }}
               onReact={(emoji) => {
                 const reacted = message.reactions.some(
-                  (r) => r.user_id === myUserId && r.emoji === emoji,
+                  (r) => r.user_id === props.myUserId && r.emoji === emoji,
                 );
-                onToggleReaction(message.id, emoji, reacted);
+                props.onToggleReaction(message.id, emoji, reacted);
               }}
             />
           </>

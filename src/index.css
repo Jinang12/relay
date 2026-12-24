@@ -26,7 +26,9 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --radius-control: var(--radius-control);
+  --radius-panel: var(--radius-panel);
   --radius-bubble: var(--radius-bubble);
+  --radius-pill: var(--radius-pill);
   --shadow-overlay: var(--shadow-overlay);
 }
 
@@ -42,7 +44,7 @@
     background-color: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-size: 15px;
+    font-size: var(--text-base);
     line-height: 22px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

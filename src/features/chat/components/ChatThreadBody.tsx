@@ -1,4 +1,5 @@
 import { Lock, RefreshCw } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -14,6 +15,7 @@ import type {
   GroupMemberInfo,
   PendingMessage,
 } from '@/features/chat/types/chatTypes';
+import { TRANSITION_FADE } from '@/lib/motion';
 
 export interface ChatThreadBodyProps {
   conversationId: string;
@@ -43,115 +45,111 @@ export interface ChatThreadBodyProps {
   onToggleReaction: (messageId: number, emoji: string, remove: boolean) => void;
 }
 
-export function ChatThreadBody({
-  conversationId,
-  conversationType,
-  members,
-  isLoading,
-  isError,
-  messages,
-  pendingMessages,
-  hasMore,
-  loadingMore,
-  isTyping,
-  myUserId,
-  peerName,
-  peerAvatarUrl,
-  peerLastReadMessageId,
-  themeColors,
-  onRefetch,
-  onLoadMore,
-  onReply,
-  onCopy,
-  onForward,
-  onEdit,
-  onDelete,
-  onRetryPending,
-  onCancelPending,
-  onToggleReaction,
-}: ChatThreadBodyProps) {
+export function ChatThreadBody(props: ChatThreadBodyProps) {
+  const {
+    conversationId,
+    conversationType,
+    isLoading,
+    isError,
+    messages,
+    pendingMessages,
+    myUserId,
+    peerName,
+    onRefetch,
+  } = props;
   const starredQuery = useStarredMessageIds(myUserId || null);
   const toggleStar = useToggleStarMutation(myUserId);
   const [reportTarget, setReportTarget] = useState<DecryptedMessage | null>(null);
   const starredMessageIds = useMemo(() => new Set(starredQuery.data ?? []), [starredQuery.data]);
 
-  if (isLoading) {
-    return (
-      <div className="flex flex-1 flex-col justify-end gap-3 p-5">
-        <Skeleton className="h-12 w-2/3 rounded-[16px]" />
-        <Skeleton className="ml-auto h-12 w-1/2 rounded-[16px]" />
-        <Skeleton className="h-14 w-3/4 rounded-[16px]" />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="flex flex-1 items-center justify-center p-4">
-        <EmptyState
-          icon={<RefreshCw className="h-5 w-5" />}
-          title="Could not load messages"
-          description="Check your connection and retry."
-          action={
-            <Button variant="primary" onClick={onRefetch}>
-              Retry
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
-
-  if (messages.length === 0 && pendingMessages.length === 0) {
-    return (
-      <div className="flex flex-1 items-center justify-center p-6">
-        <EmptyState
-          icon={<Lock className="h-5 w-5" />}
-          title={conversationType === 'group' ? `Welcome to ${peerName}` : `Say hi to ${peerName}`}
-          description={
-            conversationType === 'group'
-              ? 'Messages are private between group members.'
-              : 'Messages are private between you and your contact.'
-          }
-        />
-      </div>
-    );
-  }
+  const stateKey = isLoading
+    ? 'loading'
+    : isError
+      ? 'error'
+      : messages.length === 0 && pendingMessages.length === 0
+        ? 'empty'
+        : 'ready';
 
   return (
     <>
-      <MessageList
-        conversationId={conversationId}
-        conversationType={conversationType}
-        members={members}
-        messages={messages}
-        pendingMessages={pendingMessages}
-        starredMessageIds={starredMessageIds}
-        hasMore={hasMore}
-        loadingMore={loadingMore}
-        isTyping={isTyping}
-        myUserId={myUserId}
-        peerName={peerName}
-        peerAvatarUrl={peerAvatarUrl}
-        peerLastReadMessageId={peerLastReadMessageId}
-        themeColors={themeColors}
-        onLoadMore={onLoadMore}
-        onReply={onReply}
-        onCopy={onCopy}
-        onForward={onForward}
-        onToggleStar={(msg) => {
-          toggleStar.mutate({
-            messageId: msg.id,
-            star: !starredMessageIds.has(msg.id),
-          });
-        }}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onReport={setReportTarget}
-        onRetryPending={onRetryPending}
-        onCancelPending={onCancelPending}
-        onToggleReaction={onToggleReaction}
-      />
+      <AnimatePresence mode="wait" initial={false}>
+        {stateKey === 'loading' ? (
+          <motion.div
+            key="thread-loading"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={TRANSITION_FADE}
+            className="flex flex-1 flex-col justify-end gap-3 p-6"
+          >
+            <Skeleton className="h-12 w-2/3 rounded-[18px]" />
+            <Skeleton className="ml-auto h-12 w-1/2 rounded-[18px]" />
+            <Skeleton className="h-14 w-3/4 rounded-[18px]" />
+          </motion.div>
+        ) : stateKey === 'error' ? (
+          <motion.div
+            key="thread-error"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={TRANSITION_FADE}
+            className="flex flex-1 items-center justify-center p-6"
+          >
+            <EmptyState
+              icon={<RefreshCw className="h-5 w-5" />}
+              title="Could not load messages"
+              description="Check your connection and retry."
+              action={
+                <Button variant="primary" onClick={onRefetch}>
+                  Retry
+                </Button>
+              }
+            />
+          </motion.div>
+        ) : stateKey === 'empty' ? (
+          <motion.div
+            key="thread-empty"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={TRANSITION_FADE}
+            className="flex flex-1 items-center justify-center p-6"
+          >
+            <EmptyState
+              icon={<Lock className="h-5 w-5" />}
+              title={
+                conversationType === 'group' ? `Welcome to ${peerName}` : `Say hi to ${peerName}`
+              }
+              description={
+                conversationType === 'group'
+                  ? 'Messages are private between group members.'
+                  : 'Messages are private between you and your contact.'
+              }
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="thread-ready"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={TRANSITION_FADE}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <MessageList
+              {...props}
+              starredMessageIds={starredMessageIds}
+              onToggleStar={(msg) => {
+                toggleStar.mutate({
+                  messageId: msg.id,
+                  star: !starredMessageIds.has(msg.id),
+                });
+              }}
+              onReport={setReportTarget}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <ReportDialog
         open={Boolean(reportTarget)}

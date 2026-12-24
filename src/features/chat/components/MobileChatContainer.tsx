@@ -5,6 +5,7 @@ import { ChatSidebar } from '@/features/chat/components/ChatSidebar';
 import { ChatThread } from '@/features/chat/components/ChatThread';
 import type { ConversationSummary, DecryptedMessage } from '@/features/chat/types/chatTypes';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
+import { PAGE_PUSH_LIST, PAGE_PUSH_THREAD, SPRING_SOFT } from '@/lib/motion';
 
 export function MobileChatContainer({
   conversations,
@@ -60,10 +61,10 @@ export function MobileChatContainer({
         {showMobileList && (
           <motion.div
             key="mobile-list"
-            initial={{ opacity: 0, x: -24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -24 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+            initial={PAGE_PUSH_LIST.initial}
+            animate={PAGE_PUSH_LIST.animate}
+            exit={PAGE_PUSH_LIST.exit}
+            transition={SPRING_SOFT}
             className="flex min-h-0 flex-1 flex-col"
           >
             <ChatSidebar
@@ -88,10 +89,10 @@ export function MobileChatContainer({
         {showMobileThread && activeChat && (
           <motion.div
             key={`mobile-thread-${activeChat.conversationId}`}
-            initial={{ opacity: 0, x: 32 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 32 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+            initial={PAGE_PUSH_THREAD.initial}
+            animate={PAGE_PUSH_THREAD.animate}
+            exit={PAGE_PUSH_THREAD.exit}
+            transition={SPRING_SOFT}
             className="flex min-h-0 flex-1 flex-col"
           >
             <ChatThread
@@ -113,19 +114,20 @@ export function MobileChatContainer({
       {showMobileList && (
         <nav
           aria-label="Mobile navigation"
-          className="grid grid-cols-2 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]"
+          className="grid grid-cols-2 border-t border-line bg-surface px-2 py-1 pb-[calc(4px+env(safe-area-inset-bottom))]"
         >
           <button
             type="button"
             onClick={onBackToList}
-            className="flex min-h-12 items-center justify-center gap-2 text-[13px] leading-[18px] font-semibold text-accent"
+            aria-current="page"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-[8px] bg-surface-subtle text-[13px] leading-[18px] font-semibold text-accent"
           >
             <MessageSquare className="h-4 w-4" aria-hidden="true" />
             <span>Chats</span>
           </button>
           <Link
             to="/settings/profile"
-            className="flex min-h-12 items-center justify-center gap-2 text-[13px] leading-[18px] font-medium text-muted hover:text-ink"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-[8px] text-[13px] leading-[18px] font-medium text-muted hover:text-ink"
           >
             <User className="h-4 w-4" aria-hidden="true" />
             <span>Profile</span>

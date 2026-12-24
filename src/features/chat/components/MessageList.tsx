@@ -1,8 +1,10 @@
 import { AnimatePresence } from 'motion/react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { MessageListRow } from '@/features/chat/components/MessageListRow';
+import { ScrollToBottomPill } from '@/features/chat/components/ScrollToBottomPill';
 import { TypingDotsBubble } from '@/features/chat/components/TypingDotsBubble';
+import { useMessageListScrollState } from '@/features/chat/hooks/useMessageListScrollState';
 import { useVirtualList } from '@/features/chat/hooks/useVirtualList';
 import {
   buildGroupReadLabels,
@@ -42,34 +44,11 @@ export interface MessageListProps {
   onToggleReaction: (messageId: number, emoji: string, remove: boolean) => void;
 }
 
-export function MessageList({
-  conversationId,
-  conversationType,
-  members,
-  messages,
-  pendingMessages,
-  starredMessageIds,
-  hasMore,
-  loadingMore,
-  isTyping,
-  myUserId,
-  peerName,
-  peerAvatarUrl,
-  peerLastReadMessageId,
-  themeColors,
-  onLoadMore,
-  onReply,
-  onCopy,
-  onForward,
-  onToggleStar,
-  onEdit,
-  onDelete,
-  onReport,
-  onRetryPending,
-  onCancelPending,
-  onToggleReaction,
-}: MessageListProps) {
+export function MessageList(props: MessageListProps) {
+  const { conversationType, members, messages, pendingMessages, isTyping, myUserId } = props;
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<number | null>(null);
+
   const messageById = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   const memberById = useMemo(() => new Map(members.map((m) => [m.userId, m])), [members]);
   const groupReadLabels = useMemo(() => {
@@ -88,82 +67,97 @@ export function MessageList({
     scrollRef,
   });
 
-  const lastCountRef = useRef(0);
-  useEffect(() => {
-    lastCountRef.current = 0;
-  }, [conversationId]);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || rows.length === 0) return;
-    const isInitial = lastCountRef.current === 0;
-    const addedAtEnd = rows.length > lastCountRef.current;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 220;
-    if (isInitial || (addedAtEnd && nearBottom) || isTyping) {
-      scrollToIndex(rows.length - 1, 'end');
-    }
-    lastCountRef.current = rows.length;
-  }, [rows.length, isTyping, scrollToIndex]);
+  const scrollState = useMessageListScrollState({
+    scrollRef,
+    messageCount: rows.length,
+    isTyping,
+    scrollToIndex,
+  });
 
   function handleJumpToReply(messageId: number) {
     const index = rows.findIndex((r) => r.kind === 'message' && r.message.id === messageId);
     if (index >= 0) {
       scrollToIndex(index, 'center');
+      setHighlightedMessageId(messageId);
+      window.setTimeout(() => {
+        setHighlightedMessageId((cur) => (cur === messageId ? null : cur));
+      }, 1100);
     }
   }
 
   return (
-    <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
-      {hasMore && (
-        <div className="mb-3 flex justify-center">
-          <Button variant="secondary" size="sm" loading={loadingMore} onClick={onLoadMore}>
-            Load earlier messages
-          </Button>
-        </div>
-      )}
-
-      <div style={{ height: `${String(totalSize)}px` }} className="relative w-full">
-        {virtualItems.map((virtualRow) => {
-          const item = rows[virtualRow.index];
-          if (!item) return null;
-          return (
-            <div
-              key={item.key}
-              data-index={virtualRow.index}
-              ref={measureElement}
-              style={{ transform: `translateY(${String(virtualRow.start)}px)` }}
-              className="absolute top-0 left-0 w-full"
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref={scrollRef}
+        onScroll={scrollState.handleScroll}
+        className="flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+      >
+        {props.hasMore && (
+          <div className="mb-3 flex justify-center">
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={props.loadingMore}
+              onClick={props.onLoadMore}
             >
-              <MessageListRow
-                item={item}
-                conversationType={conversationType}
-                myUserId={myUserId}
-                peerName={peerName}
-                peerAvatarUrl={peerAvatarUrl}
-                peerLastReadMessageId={peerLastReadMessageId}
-                themeColors={themeColors}
-                messageById={messageById}
-                memberById={memberById}
-                groupReadLabels={groupReadLabels}
-                starredMessageIds={starredMessageIds}
-                onReply={onReply}
-                onCopy={onCopy}
-                onForward={onForward}
-                onToggleStar={onToggleStar}
-                onEdit={onEdit}
-                onDelete={onDelete}
-                onReport={onReport}
-                onJumpToReply={handleJumpToReply}
-                onRetryPending={onRetryPending}
-                onCancelPending={onCancelPending}
-                onToggleReaction={onToggleReaction}
-              />
-            </div>
-          );
-        })}
+              Load earlier messages
+            </Button>
+          </div>
+        )}
+
+        <div style={{ height: `${String(totalSize)}px` }} className="relative w-full">
+          {virtualItems.map((virtualRow) => {
+            const item = rows[virtualRow.index];
+            if (!item) return null;
+            return (
+              <div
+                key={item.key}
+                data-index={virtualRow.index}
+                ref={measureElement}
+                style={{ transform: `translateY(${String(virtualRow.start)}px)` }}
+                className="absolute top-0 left-0 w-full"
+              >
+                <MessageListRow
+                  item={item}
+                  conversationType={conversationType}
+                  myUserId={myUserId}
+                  peerName={props.peerName}
+                  peerAvatarUrl={props.peerAvatarUrl}
+                  peerLastReadMessageId={props.peerLastReadMessageId}
+                  themeColors={props.themeColors}
+                  messageById={messageById}
+                  memberById={memberById}
+                  groupReadLabels={groupReadLabels}
+                  starredMessageIds={props.starredMessageIds}
+                  highlightedMessageId={highlightedMessageId}
+                  isScrolling={scrollState.isScrolling}
+                  onReply={props.onReply}
+                  onCopy={props.onCopy}
+                  onForward={props.onForward}
+                  onToggleStar={props.onToggleStar}
+                  onEdit={props.onEdit}
+                  onDelete={props.onDelete}
+                  onReport={props.onReport}
+                  onJumpToReply={handleJumpToReply}
+                  onRetryPending={props.onRetryPending}
+                  onCancelPending={props.onCancelPending}
+                  onToggleReaction={props.onToggleReaction}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        <AnimatePresence>
+          {isTyping && <TypingDotsBubble displayName={props.peerName} />}
+        </AnimatePresence>
       </div>
 
-      <AnimatePresence>{isTyping && <TypingDotsBubble displayName={peerName} />}</AnimatePresence>
+      <ScrollToBottomPill
+        visible={scrollState.awayFromBottom}
+        unreadCount={scrollState.unseenWhileAway}
+        onClick={scrollState.jumpToBottom}
+      />
     </div>
   );
 }

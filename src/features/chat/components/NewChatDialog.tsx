@@ -1,5 +1,7 @@
 import { MessageSquarePlus, RefreshCw, Search, Users } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useState } from 'react';
+import { listRowTransition } from '@/lib/motion';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -168,15 +170,21 @@ export function NewChatDialog({
                   description="Try another handle spelling."
                 />
               ) : (
-                searchQuery.data?.map((match) => (
-                  <UserSearchRow
+                searchQuery.data?.map((match, index) => (
+                  <motion.div
                     key={match.id}
-                    user={match}
-                    loading={startMutation.isPending}
-                    onSelect={() => {
-                      void handleStart(match.id);
-                    }}
-                  />
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={listRowTransition(index)}
+                  >
+                    <UserSearchRow
+                      user={match}
+                      loading={startMutation.isPending}
+                      onSelect={() => {
+                        void handleStart(match.id);
+                      }}
+                    />
+                  </motion.div>
                 ))
               )}
             </div>

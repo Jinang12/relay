@@ -1,11 +1,16 @@
 import { Loader2 } from 'lucide-react';
+import { motion } from 'motion/react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { BUTTON_TAP, SPRING_SNAPPY } from '@/lib/motion';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'md' | 'sm';
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart'
+> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
@@ -38,10 +43,12 @@ export function Button({
   const isDisabled = (disabled ?? false) || loading;
 
   return (
-    <button
+    <motion.button
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
+      whileTap={isDisabled ? undefined : BUTTON_TAP}
+      transition={SPRING_SNAPPY}
       className={cn(
         'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[6px] font-medium transition-opacity duration-150 select-none cursor-pointer disabled:cursor-not-allowed disabled:opacity-50',
         variantClasses[variant],
@@ -56,6 +63,6 @@ export function Button({
         icon && <span className="shrink-0 inline-flex">{icon}</span>
       )}
       <span>{children}</span>
-    </button>
+    </motion.button>
   );
 }

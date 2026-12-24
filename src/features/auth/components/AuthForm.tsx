@@ -1,13 +1,14 @@
+import { motion } from 'motion/react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import { showToast } from '@/components/ui/toastStore';
 import {
   sendPasswordResetEmail,
   signInWithPassword,
   signUpWithPassword,
 } from '@/features/auth/api/authApi';
+import { AuthFormFields } from '@/features/auth/components/AuthFormFields';
 import { AuthModeTabs } from '@/features/auth/components/AuthModeTabs';
 import {
   type AuthMode,
@@ -16,6 +17,7 @@ import {
   signInSchema,
   signUpSchema,
 } from '@/features/auth/types/authTypes';
+import { ERROR_SHAKE, ERROR_SHAKE_TRANSITION } from '@/lib/motion';
 
 export interface AuthFormProps {
   mode: AuthMode;
@@ -32,6 +34,14 @@ export function AuthForm({ mode, isOnline, onModeChange }: AuthFormProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [shaking, setShaking] = useState(false);
+
+  function triggerShake() {
+    setShaking(true);
+    window.setTimeout(() => {
+      setShaking(false);
+    }, 300);
+  }
 
   function switchMode(next: AuthMode) {
     onModeChange(next);
@@ -47,6 +57,7 @@ export function AuthForm({ mode, isOnline, onModeChange }: AuthFormProps) {
       if (!nextErrors[key]) nextErrors[key] = issue.message;
     }
     setFieldErrors(nextErrors);
+    triggerShake();
   }
 
   async function submitReset() {
@@ -90,6 +101,7 @@ export function AuthForm({ mode, isOnline, onModeChange }: AuthFormProps) {
     setNotice(null);
     if (!isOnline) {
       setFormError('You are offline. Reconnect to authenticate.');
+      triggerShake();
       return;
     }
     setSubmitting(true);
@@ -99,6 +111,7 @@ export function AuthForm({ mode, isOnline, onModeChange }: AuthFormProps) {
       else await submitSignUp();
     } catch (err: unknown) {
       setFormError(mapAuthError(err));
+      triggerShake();
     } finally {
       setSubmitting(false);
     }
@@ -109,12 +122,14 @@ export function AuthForm({ mode, isOnline, onModeChange }: AuthFormProps) {
       {mode !== 'reset' && <AuthModeTabs mode={mode} onSelect={switchMode} />}
 
       {formError && (
-        <div
+        <motion.div
           role="alert"
+          animate={shaking ? ERROR_SHAKE : { x: 0 }}
+          transition={ERROR_SHAKE_TRANSITION}
           className="rounded-[6px] border border-line bg-danger-surface px-3 py-2.5 text-[13px] leading-[18px] text-danger"
         >
           {formError}
-        </div>
+        </motion.div>
       )}
 
       {notice && (
@@ -126,58 +141,22 @@ export function AuthForm({ mode, isOnline, onModeChange }: AuthFormProps) {
         </div>
       )}
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
+      <AuthFormFields
+        mode={mode}
+        shaking={shaking}
+        email={email}
+        password={password}
+        confirmPassword={confirmPassword}
+        fieldErrors={fieldErrors}
+        submitting={submitting}
+        isOnline={isOnline}
+        onEmailChange={setEmail}
+        onPasswordChange={setPassword}
+        onConfirmPasswordChange={setConfirmPassword}
+        onSubmit={() => {
           void handleSubmit();
         }}
-        className="flex flex-col gap-4"
-        noValidate
-      >
-        <Input
-          label="Email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@domain.com"
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-          }}
-          error={fieldErrors.email}
-        />
-
-        {mode !== 'reset' && (
-          <Input
-            label="Password"
-            type="password"
-            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-            placeholder={mode === 'signup' ? 'At least 10 characters' : 'Your password'}
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-            }}
-            error={fieldErrors.password}
-          />
-        )}
-
-        {mode === 'signup' && (
-          <Input
-            label="Confirm password"
-            type="password"
-            autoComplete="new-password"
-            placeholder="Re-enter password"
-            value={confirmPassword}
-            onChange={(e) => {
-              setConfirmPassword(e.target.value);
-            }}
-            error={fieldErrors.confirmPassword}
-          />
-        )}
-
-        <Button type="submit" variant="primary" loading={submitting} disabled={!isOnline}>
-          {mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Continue' : 'Send reset link'}
-        </Button>
-      </form>
+      />
 
       <div className="flex items-center justify-between border-t border-line pt-3">
         <Button

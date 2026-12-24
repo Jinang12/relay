@@ -1,13 +1,10 @@
-import { Archive, MessageSquarePlus, RefreshCw, Search } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { Archive, Search } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
-import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { ChatListRow } from '@/features/chat/components/ChatListRow';
+import { ChatSidebarContent } from '@/features/chat/components/ChatSidebarContent';
 import { ChatSidebarHeader } from '@/features/chat/components/ChatSidebarHeader';
 import { useConversationPrefsMutations } from '@/features/chat/hooks/useConversationPrefs';
-import { type ConversationSummary, isConversationMuted } from '@/features/chat/types/chatTypes';
+import type { ConversationSummary } from '@/features/chat/types/chatTypes';
 
 export interface ChatSidebarProps {
   conversations: ConversationSummary[];
@@ -63,13 +60,14 @@ export function ChatSidebar({
   return (
     <aside className="flex h-full w-full flex-col bg-surface">
       <ChatSidebarHeader
-        userId={userId}
+        isMobileLayout={isMobileLayout}
+        showArchived={showArchived}
         onOpenCommandPalette={onOpenCommandPalette}
         onOpenStarred={onOpenStarred}
         onStartNewChat={onStartNewChat}
       />
 
-      <div className="border-b border-line px-3 py-2.5">
+      <div className="border-b border-line px-3.5 pb-3 pt-1">
         <Input
           placeholder="Search chats"
           aria-label="Search chats"
@@ -97,87 +95,27 @@ export function ChatSidebar({
         </button>
       )}
 
-      <div className="flex-1 overflow-y-auto px-2 py-2">
-        {isLoading ? (
-          <div className="flex flex-col gap-2 p-2">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
-        ) : isError ? (
-          <div className="p-2">
-            <EmptyState
-              icon={<RefreshCw className="h-5 w-5" />}
-              title="Could not load chats"
-              description="Check your connection and try again."
-              action={
-                <Button size="sm" variant="primary" onClick={onRetry}>
-                  Retry
-                </Button>
-              }
-            />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-2">
-            <EmptyState
-              icon={<MessageSquarePlus className="h-5 w-5" />}
-              title={
-                query ? 'No matching chats' : showArchived ? 'No archived chats' : 'No chats yet'
-              }
-              description={
-                query
-                  ? 'No conversations matched your search.'
-                  : showArchived
-                    ? 'Archived conversations appear here.'
-                    : 'Say hello to someone to get things started.'
-              }
-              action={
-                !query && !showArchived && isMobileLayout ? (
-                  <Button variant="primary" onClick={onStartNewChat}>
-                    Start a chat
-                  </Button>
-                ) : undefined
-              }
-            />
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1">
-            {filtered.map((chat) => {
-              const isSelected = chat.conversationId === activeConversationId;
-              const muted = isConversationMuted(chat.mutedUntil);
-              return (
-                <ChatListRow
-                  key={chat.conversationId}
-                  chat={chat}
-                  active={isSelected}
-                  shareAvatarLayout={!isSelected || isMobileLayout}
-                  onSelect={() => {
-                    onSelectConversation(chat.conversationId);
-                  }}
-                  onTogglePin={() => {
-                    prefs.togglePin.mutate({
-                      conversationId: chat.conversationId,
-                      pinned: !chat.pinnedAt,
-                    });
-                  }}
-                  onToggleMute={() => {
-                    prefs.setMute.mutate({
-                      conversationId: chat.conversationId,
-                      mutedUntil: muted ? null : '2099-01-01T00:00:00.000Z',
-                    });
-                  }}
-                  onToggleArchive={() => {
-                    prefs.toggleArchive.mutate({
-                      conversationId: chat.conversationId,
-                      archived: !chat.archivedAt,
-                    });
-                  }}
-                />
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <ChatSidebarContent
+        conversations={filtered}
+        isLoading={isLoading}
+        isError={isError}
+        query={query}
+        showArchived={showArchived}
+        activeConversationId={activeConversationId}
+        isMobileLayout={isMobileLayout}
+        onRetry={onRetry}
+        onSelectConversation={onSelectConversation}
+        onStartNewChat={onStartNewChat}
+        onTogglePin={(conversationId, pinned) => {
+          prefs.togglePin.mutate({ conversationId, pinned });
+        }}
+        onToggleMute={(conversationId, mutedUntil) => {
+          prefs.setMute.mutate({ conversationId, mutedUntil });
+        }}
+        onToggleArchive={(conversationId, archived) => {
+          prefs.toggleArchive.mutate({ conversationId, archived });
+        }}
+      />
     </aside>
   );
 }

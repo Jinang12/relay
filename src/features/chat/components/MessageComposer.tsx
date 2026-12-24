@@ -91,7 +91,7 @@ export function MessageComposer({
   }
 
   return (
-    <div className="relative border-t border-line bg-surface px-3 py-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] sm:px-5">
+    <div className="relative border-t border-line bg-surface px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] sm:px-6">
       <input
         ref={fileInputRef}
         type="file"
