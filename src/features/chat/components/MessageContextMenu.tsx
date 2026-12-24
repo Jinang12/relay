@@ -1,4 +1,4 @@
-import { Copy, Forward, Pencil, Reply, Trash2 } from 'lucide-react';
+import { Copy, Flag, Forward, Pencil, Reply, Star, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect } from 'react';
 
@@ -10,11 +10,15 @@ export interface MessageContextMenuProps {
   hasText: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  isStarred: boolean;
+  canReport: boolean;
   onReply: () => void;
   onCopy: () => void;
   onForward: () => void;
+  onToggleStar: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onReport: () => void;
   onReact: (emoji: string) => void;
 }
 
@@ -24,11 +28,15 @@ export function MessageContextMenu({
   hasText,
   canEdit,
   canDelete,
+  isStarred,
+  canReport,
   onReply,
   onCopy,
   onForward,
+  onToggleStar,
   onEdit,
   onDelete,
+  onReport,
   onReact,
 }: MessageContextMenuProps) {
   useEffect(() => {
@@ -121,6 +129,22 @@ export function MessageContextMenu({
             <span>Forward</span>
           </button>
 
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onToggleStar();
+              onClose();
+            }}
+            className="flex min-h-10 items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] font-medium text-ink hover:bg-surface-subtle"
+          >
+            <Star
+              className={`h-4 w-4 ${isStarred ? 'fill-current text-accent' : 'text-muted'}`}
+              aria-hidden="true"
+            />
+            <span>{isStarred ? 'Unstar' : 'Star'}</span>
+          </button>
+
           {canEdit && (
             <button
               type="button"
@@ -148,6 +172,21 @@ export function MessageContextMenu({
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
               <span>Delete for everyone</span>
+            </button>
+          )}
+
+          {canReport && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                onReport();
+                onClose();
+              }}
+              className="flex min-h-10 items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] font-medium text-danger hover:bg-danger-surface"
+            >
+              <Flag className="h-4 w-4" aria-hidden="true" />
+              <span>Report</span>
             </button>
           )}
         </motion.div>

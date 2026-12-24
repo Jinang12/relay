@@ -2,17 +2,15 @@ import { WifiOff } from 'lucide-react';
 import { LayoutGroup } from 'motion/react';
 import { useState } from 'react';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { ChatDetailsSheet } from '@/features/chat/components/ChatDetailsSheet';
-import { DesktopChatContainer } from '@/features/chat/components/DesktopChatContainer';
-import { ForwardMessageDialog } from '@/features/chat/components/ForwardMessageDialog';
-import { MobileChatContainer } from '@/features/chat/components/MobileChatContainer';
-import { NewChatDialog } from '@/features/chat/components/NewChatDialog';
+import { ChatShellDialogs } from '@/features/chat/components/ChatShellDialogs';
+import { ChatShellViewport } from '@/features/chat/components/ChatShellViewport';
 import { useChatStore } from '@/features/chat/hooks/useChatStore';
 import { useConversationsList, useLastSeenHeartbeat } from '@/features/chat/hooks/useConversations';
+import { useGlobalShortcuts } from '@/features/chat/hooks/useGlobalShortcuts';
 import { useInboxRealtime } from '@/features/chat/hooks/useInboxRealtime';
 import { useMediaBreakpoints } from '@/features/chat/hooks/useMediaBreakpoints';
+import { useUnreadEffects } from '@/features/chat/hooks/useUnreadEffects';
 import type { DecryptedMessage } from '@/features/chat/types/chatTypes';
-import { ChatPasswordDialog } from '@/features/crypto/components/ChatPasswordDialog';
 import { useCryptoRuntimeStore } from '@/features/crypto/hooks/useCryptoIdentity';
 import { useOnlineStatus } from '@/lib/online';
 
@@ -44,6 +42,9 @@ export function ChatShell() {
 
   const [peerOnline, setPeerOnline] = useState(false);
   const [forwardMessage, setForwardMessage] = useState<DecryptedMessage | null>(null);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [starredOpen, setStarredOpen] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
 
   const conversationsQuery = useConversationsList(userId || null, identity);
   const conversations = conversationsQuery.data ?? [];
@@ -51,6 +52,7 @@ export function ChatShell() {
 
   useInboxRealtime(userId || null);
   useLastSeenHeartbeat(userId || null);
+  useUnreadEffects(conversations);
 
   function handleOpenNewChat() {
     if (!identity) {
@@ -61,6 +63,16 @@ export function ChatShell() {
     }
     setNewChatOpen(true);
   }
+
+  useGlobalShortcuts({
+    conversations,
+    activeConversationId,
+    onOpenPalette: () => {
+      setCommandPaletteOpen(true);
+    },
+    onOpenNewChat: handleOpenNewChat,
+    onSelectConversation: setActiveConversation,
+  });
 
   function handleToggleDetails() {
     if (isDesktop) {
@@ -84,104 +96,84 @@ export function ChatShell() {
 
       <LayoutGroup>
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          {isTabletOrDesktop ? (
-            <DesktopChatContainer
-              conversations={conversations}
-              isLoading={conversationsQuery.isLoading}
-              isError={conversationsQuery.isError}
-              onRetry={() => {
-                void conversationsQuery.refetch();
-              }}
-              activeChat={activeChat}
-              filter={searchFilter}
-              userId={userId}
-              identity={identity}
-              isDesktop={isDesktop}
-              detailsOpenDesktop={detailsOpenDesktop}
-              peerOnline={peerOnline}
-              onFilterChange={setSearchFilter}
-              onSelectConversation={setActiveConversation}
-              onStartNewChat={handleOpenNewChat}
-              onBackToList={() => {
-                setMobileView('list');
-              }}
-              onOpenDetails={handleToggleDetails}
-              onRequirePassword={openPasswordPrompt}
-              onPeerOnlineChange={setPeerOnline}
-              onForwardMessage={setForwardMessage}
-              onLeftGroup={() => {
-                setActiveConversation(null);
-              }}
-            />
-          ) : (
-            <MobileChatContainer
-              conversations={conversations}
-              isLoading={conversationsQuery.isLoading}
-              isError={conversationsQuery.isError}
-              onRetry={() => {
-                void conversationsQuery.refetch();
-              }}
-              activeChat={activeChat}
-              mobileView={mobileView}
-              filter={searchFilter}
-              userId={userId}
-              identity={identity}
-              onFilterChange={setSearchFilter}
-              onSelectConversation={setActiveConversation}
-              onStartNewChat={handleOpenNewChat}
-              onBackToList={() => {
-                setMobileView('list');
-              }}
-              onOpenDetails={handleToggleDetails}
-              onRequirePassword={openPasswordPrompt}
-              onPeerOnlineChange={setPeerOnline}
-              onForwardMessage={setForwardMessage}
-            />
-          )}
+          <ChatShellViewport
+            isTabletOrDesktop={isTabletOrDesktop}
+            isDesktop={isDesktop}
+            conversations={conversations}
+            isLoading={conversationsQuery.isLoading}
+            isError={conversationsQuery.isError}
+            onRetry={() => {
+              void conversationsQuery.refetch();
+            }}
+            activeChat={activeChat}
+            mobileView={mobileView}
+            filter={searchFilter}
+            showArchived={showArchived}
+            userId={userId}
+            identity={identity}
+            detailsOpenDesktop={detailsOpenDesktop}
+            peerOnline={peerOnline}
+            onToggleArchived={() => {
+              setShowArchived((prev) => !prev);
+            }}
+            onFilterChange={setSearchFilter}
+            onSelectConversation={setActiveConversation}
+            onStartNewChat={handleOpenNewChat}
+            onOpenCommandPalette={() => {
+              setCommandPaletteOpen(true);
+            }}
+            onOpenStarred={() => {
+              setStarredOpen(true);
+            }}
+            onBackToList={() => {
+              setMobileView('list');
+            }}
+            onOpenDetails={handleToggleDetails}
+            onRequirePassword={openPasswordPrompt}
+            onPeerOnlineChange={setPeerOnline}
+            onForwardMessage={setForwardMessage}
+            onLeftGroup={() => {
+              setActiveConversation(null);
+            }}
+          />
         </div>
       </LayoutGroup>
 
-      <ChatDetailsSheet
-        activeChat={activeChat}
-        open={detailsOpenSheet}
-        onOpenChange={setDetailsOpenSheet}
+      <ChatShellDialogs
         userId={userId}
         identity={identity}
+        conversations={conversations}
+        activeChat={activeChat}
         peerOnline={peerOnline}
+        detailsOpenSheet={detailsOpenSheet}
+        newChatOpen={newChatOpen}
+        forwardMessage={forwardMessage}
+        passwordDialogOpen={passwordDialogOpen}
+        commandPaletteOpen={commandPaletteOpen}
+        starredOpen={starredOpen}
+        showArchived={showArchived}
+        onDetailsOpenSheetChange={setDetailsOpenSheet}
+        onNewChatOpenChange={setNewChatOpen}
+        onCloseForward={() => {
+          setForwardMessage(null);
+        }}
+        onPasswordDialogOpenChange={setPasswordDialogOpen}
+        onCommandPaletteOpenChange={setCommandPaletteOpen}
+        onStarredOpenChange={setStarredOpen}
+        onToggleArchived={() => {
+          setShowArchived((prev) => !prev);
+        }}
+        onSelectConversation={setActiveConversation}
+        onOpenNewChat={handleOpenNewChat}
+        onOpenStarred={() => {
+          setStarredOpen(true);
+        }}
         onRequirePassword={openPasswordPrompt}
+        onUnlockedAction={consumePendingUnlockedAction}
         onLeftGroup={() => {
           setDetailsOpenSheet(false);
           setActiveConversation(null);
         }}
-      />
-
-      <NewChatDialog
-        open={newChatOpen}
-        onOpenChange={setNewChatOpen}
-        userId={userId}
-        identity={identity}
-        onRequirePassword={openPasswordPrompt}
-        onCreated={setActiveConversation}
-      />
-
-      <ForwardMessageDialog
-        message={forwardMessage}
-        conversations={conversations}
-        userId={userId}
-        identity={identity}
-        onClose={() => {
-          setForwardMessage(null);
-        }}
-        onForwarded={(targetId) => {
-          setActiveConversation(targetId);
-        }}
-      />
-
-      <ChatPasswordDialog
-        open={passwordDialogOpen}
-        onOpenChange={setPasswordDialogOpen}
-        userId={userId}
-        onUnlocked={consumePendingUnlockedAction}
       />
     </div>
   );

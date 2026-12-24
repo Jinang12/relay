@@ -109,6 +109,10 @@ export function GroupDetailsContent({
       />
 
       <GroupDetailsFooter
+        conversationId={chat.conversationId}
+        groupName={chat.displayName}
+        userId={myUserId}
+        identity={myIdentity}
         chatTheme={chat.chatTheme}
         mustTransferBeforeLeave={mustTransferBeforeLeave}
         leavePending={mutations.removeOrLeave.isPending}

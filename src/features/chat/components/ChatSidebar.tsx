@@ -1,16 +1,13 @@
-import { MessageSquarePlus, Moon, RefreshCw, Search, Settings, Sun } from 'lucide-react';
-import { Link } from 'react-router';
-import { Avatar } from '@/components/ui/Avatar';
+import { Archive, MessageSquarePlus, RefreshCw, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { IconButton } from '@/components/ui/IconButton';
 import { Input } from '@/components/ui/Input';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { ChatListRow } from '@/features/chat/components/ChatListRow';
-import type { ConversationSummary } from '@/features/chat/types/chatTypes';
-import { useAvatarUrl, useMyProfile } from '@/features/profile/hooks/useProfile';
-import { useThemeStore } from '@/lib/theme';
+import { ChatSidebarHeader } from '@/features/chat/components/ChatSidebarHeader';
+import { useConversationPrefsMutations } from '@/features/chat/hooks/useConversationPrefs';
+import { type ConversationSummary, isConversationMuted } from '@/features/chat/types/chatTypes';
 
 export interface ChatSidebarProps {
   conversations: ConversationSummary[];
@@ -20,9 +17,13 @@ export interface ChatSidebarProps {
   activeConversationId: string | null;
   isMobileLayout: boolean;
   filter: string;
+  showArchived: boolean;
+  onToggleArchived: () => void;
   onFilterChange: (value: string) => void;
   onSelectConversation: (id: string) => void;
   onStartNewChat: () => void;
+  onOpenCommandPalette: () => void;
+  onOpenStarred: () => void;
 }
 
 export function ChatSidebar({
@@ -33,15 +34,22 @@ export function ChatSidebar({
   activeConversationId,
   isMobileLayout,
   filter,
+  showArchived,
+  onToggleArchived,
   onFilterChange,
   onSelectConversation,
   onStartNewChat,
+  onOpenCommandPalette,
+  onOpenStarred,
 }: ChatSidebarProps) {
   const auth = useAuth();
-  const theme = useThemeStore((s) => s.theme);
-  const toggleTheme = useThemeStore((s) => s.toggleTheme);
-  const profileQuery = useMyProfile(auth.user?.id ?? null);
-  const myAvatarUrl = useAvatarUrl(profileQuery.data?.avatar_path);
+  const userId = auth.user?.id ?? '';
+  const prefs = useConversationPrefsMutations(userId);
+
+  const archivedCount = conversations.filter((c) => Boolean(c.archivedAt)).length;
+  const visibleByArchive = showArchived
+    ? conversations.filter((c) => Boolean(c.archivedAt))
+    : conversations.filter((c) => !c.archivedAt);
 
   const query = filter.trim().toLowerCase();
   const filtered = query
@@ -50,47 +58,16 @@ export function ChatSidebar({
           c.displayName.toLowerCase().includes(query) ||
           (c.otherUsername?.toLowerCase().includes(query) ?? false),
       )
-    : conversations;
+    : visibleByArchive;
 
   return (
     <aside className="flex h-full w-full flex-col bg-surface">
-      <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Link
-            to="/settings/profile"
-            aria-label="Profile settings"
-            className="shrink-0 rounded-full"
-          >
-            <Avatar
-              name={profileQuery.data?.display_name ?? 'Relay'}
-              src={myAvatarUrl.data ?? undefined}
-              size="md"
-            />
-          </Link>
-          <h1 className="text-[17px] leading-[24px] font-semibold text-ink">Chats</h1>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <IconButton
-            label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-            onClick={toggleTheme}
-            icon={theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-          />
-          <Link
-            to="/settings/profile"
-            aria-label="Settings"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-[6px] text-ink hover:bg-surface-subtle"
-          >
-            <Settings className="h-4 w-4" aria-hidden="true" />
-          </Link>
-          <IconButton
-            label="New chat"
-            variant="primary"
-            onClick={onStartNewChat}
-            icon={<MessageSquarePlus className="h-4 w-4" />}
-          />
-        </div>
-      </div>
+      <ChatSidebarHeader
+        userId={userId}
+        onOpenCommandPalette={onOpenCommandPalette}
+        onOpenStarred={onOpenStarred}
+        onStartNewChat={onStartNewChat}
+      />
 
       <div className="border-b border-line px-3 py-2.5">
         <Input
@@ -103,6 +80,22 @@ export function ChatSidebar({
           }}
         />
       </div>
+
+      {(archivedCount > 0 || showArchived) && !query && (
+        <button
+          type="button"
+          onClick={onToggleArchived}
+          className="flex min-h-11 items-center justify-between border-b border-line bg-canvas px-4 text-[13px] font-medium text-ink hover:bg-surface-subtle"
+        >
+          <span className="flex items-center gap-2">
+            <Archive className="h-4 w-4 text-muted" aria-hidden="true" />
+            <span>{showArchived ? 'Back to active chats' : 'Archived chats'}</span>
+          </span>
+          {!showArchived && (
+            <span className="font-mono text-[12px] text-muted">{archivedCount}</span>
+          )}
+        </button>
+      )}
 
       <div className="flex-1 overflow-y-auto px-2 py-2">
         {isLoading ? (
@@ -128,14 +121,18 @@ export function ChatSidebar({
           <div className="p-2">
             <EmptyState
               icon={<MessageSquarePlus className="h-5 w-5" />}
-              title={query ? 'No matching chats' : 'No chats yet'}
+              title={
+                query ? 'No matching chats' : showArchived ? 'No archived chats' : 'No chats yet'
+              }
               description={
                 query
                   ? 'No conversations matched your search.'
-                  : 'Say hello to someone to get things started.'
+                  : showArchived
+                    ? 'Archived conversations appear here.'
+                    : 'Say hello to someone to get things started.'
               }
               action={
-                !query && isMobileLayout ? (
+                !query && !showArchived && isMobileLayout ? (
                   <Button variant="primary" onClick={onStartNewChat}>
                     Start a chat
                   </Button>
@@ -147,6 +144,7 @@ export function ChatSidebar({
           <div className="flex flex-col gap-1">
             {filtered.map((chat) => {
               const isSelected = chat.conversationId === activeConversationId;
+              const muted = isConversationMuted(chat.mutedUntil);
               return (
                 <ChatListRow
                   key={chat.conversationId}
@@ -155,6 +153,24 @@ export function ChatSidebar({
                   shareAvatarLayout={!isSelected || isMobileLayout}
                   onSelect={() => {
                     onSelectConversation(chat.conversationId);
+                  }}
+                  onTogglePin={() => {
+                    prefs.togglePin.mutate({
+                      conversationId: chat.conversationId,
+                      pinned: !chat.pinnedAt,
+                    });
+                  }}
+                  onToggleMute={() => {
+                    prefs.setMute.mutate({
+                      conversationId: chat.conversationId,
+                      mutedUntil: muted ? null : '2099-01-01T00:00:00.000Z',
+                    });
+                  }}
+                  onToggleArchive={() => {
+                    prefs.toggleArchive.mutate({
+                      conversationId: chat.conversationId,
+                      archived: !chat.archivedAt,
+                    });
                   }}
                 />
               );

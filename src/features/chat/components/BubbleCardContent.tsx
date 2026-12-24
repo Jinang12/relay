@@ -1,4 +1,4 @@
-import { Check, CheckCheck } from 'lucide-react';
+import { Check, CheckCheck, Star } from 'lucide-react';
 import { Fragment } from 'react';
 import { DecryptedAttachmentView } from '@/features/chat/components/DecryptedAttachmentView';
 import { formatMessageTime } from '@/features/chat/lib/chatFormatters';
@@ -9,6 +9,7 @@ export function BubbleCardContent({
   message,
   isOwn,
   isDeleted,
+  isStarred,
   senderLabel,
   replySenderName,
   myUserId,
@@ -21,6 +22,7 @@ export function BubbleCardContent({
   message: DecryptedMessage;
   isOwn: boolean;
   isDeleted: boolean;
+  isStarred?: boolean;
   senderLabel?: string;
   replySenderName: string;
   myUserId: string;
@@ -106,6 +108,7 @@ export function BubbleCardContent({
           isOwn && !isDeleted ? 'opacity-80' : 'text-muted'
         }`}
       >
+        {isStarred && !isDeleted && <Star className="h-3 w-3 fill-current" aria-label="Starred" />}
         {message.editedAt && !isDeleted && <span>Edited ·</span>}
         <span>{formatMessageTime(message.createdAt)}</span>
         {isOwn &&

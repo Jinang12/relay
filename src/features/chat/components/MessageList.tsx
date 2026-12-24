@@ -1,8 +1,7 @@
 import { AnimatePresence } from 'motion/react';
 import { useEffect, useMemo, useRef } from 'react';
 import { Button } from '@/components/ui/Button';
-import { MessageBubble } from '@/features/chat/components/MessageBubble';
-import { PendingMessageRow } from '@/features/chat/components/PendingMessageRow';
+import { MessageListRow } from '@/features/chat/components/MessageListRow';
 import { TypingDotsBubble } from '@/features/chat/components/TypingDotsBubble';
 import { useVirtualList } from '@/features/chat/hooks/useVirtualList';
 import {
@@ -21,6 +20,7 @@ export interface MessageListProps {
   members: GroupMemberInfo[];
   messages: DecryptedMessage[];
   pendingMessages: PendingMessage[];
+  starredMessageIds?: Set<number>;
   hasMore: boolean;
   loadingMore: boolean;
   isTyping: boolean;
@@ -33,8 +33,10 @@ export interface MessageListProps {
   onReply: (message: DecryptedMessage) => void;
   onCopy: (message: DecryptedMessage) => void;
   onForward: (message: DecryptedMessage) => void;
+  onToggleStar?: (message: DecryptedMessage) => void;
   onEdit: (message: DecryptedMessage) => void;
   onDelete: (message: DecryptedMessage) => void;
+  onReport?: (message: DecryptedMessage) => void;
   onRetryPending: (pending: PendingMessage) => void;
   onCancelPending: (pending: PendingMessage) => void;
   onToggleReaction: (messageId: number, emoji: string, remove: boolean) => void;
@@ -46,6 +48,7 @@ export function MessageList({
   members,
   messages,
   pendingMessages,
+  starredMessageIds,
   hasMore,
   loadingMore,
   isTyping,
@@ -58,8 +61,10 @@ export function MessageList({
   onReply,
   onCopy,
   onForward,
+  onToggleStar,
   onEdit,
   onDelete,
+  onReport,
   onRetryPending,
   onCancelPending,
   onToggleReaction,
@@ -129,66 +134,30 @@ export function MessageList({
               style={{ transform: `translateY(${String(virtualRow.start)}px)` }}
               className="absolute top-0 left-0 w-full"
             >
-              {item.kind === 'date' ? (
-                <div className="my-4 flex justify-center">
-                  <span className="rounded-full border border-line bg-surface px-3 py-1 text-[12px] leading-[16px] font-medium text-muted">
-                    {item.label}
-                  </span>
-                </div>
-              ) : item.kind === 'system' ? (
-                <div className="my-2 flex justify-center px-4 text-center">
-                  <span className="rounded-full bg-surface-subtle px-3 py-1 text-[12px] leading-[16px] text-muted">
-                    {item.message.decryptStatus === 'ok'
-                      ? item.message.text
-                      : 'Group activity updated'}
-                  </span>
-                </div>
-              ) : item.kind === 'message' ? (
-                (() => {
-                  const sender = memberById.get(item.message.senderId);
-                  const replyTarget = item.message.replyToId
-                    ? (messageById.get(item.message.replyToId) ?? null)
-                    : null;
-                  const replySender = replyTarget
-                    ? memberById.get(replyTarget.senderId)
-                    : undefined;
-                  return (
-                    <MessageBubble
-                      message={item.message}
-                      isOwn={item.message.senderId === myUserId}
-                      groupedWithPrev={item.groupedWithPrev}
-                      senderName={sender?.displayName ?? peerName}
-                      senderAvatarPath={sender?.avatarPath}
-                      fallbackAvatarUrl={conversationType === 'direct' ? peerAvatarUrl : undefined}
-                      showSenderLabel={conversationType === 'group' && !item.groupedWithPrev}
-                      replySenderName={replySender?.displayName ?? peerName}
-                      themeColors={themeColors}
-                      isReadByPeer={
-                        conversationType === 'direct' &&
-                        peerLastReadMessageId !== null &&
-                        peerLastReadMessageId >= item.message.id
-                      }
-                      readByLabel={groupReadLabels.get(item.message.id)}
-                      replyTarget={replyTarget}
-                      myUserId={myUserId}
-                      onReply={onReply}
-                      onCopy={onCopy}
-                      onForward={onForward}
-                      onEdit={onEdit}
-                      onDelete={onDelete}
-                      onJumpToReply={handleJumpToReply}
-                      onToggleReaction={onToggleReaction}
-                    />
-                  );
-                })()
-              ) : (
-                <PendingMessageRow
-                  pending={item.pending}
-                  themeColors={themeColors}
-                  onRetry={onRetryPending}
-                  onCancel={onCancelPending}
-                />
-              )}
+              <MessageListRow
+                item={item}
+                conversationType={conversationType}
+                myUserId={myUserId}
+                peerName={peerName}
+                peerAvatarUrl={peerAvatarUrl}
+                peerLastReadMessageId={peerLastReadMessageId}
+                themeColors={themeColors}
+                messageById={messageById}
+                memberById={memberById}
+                groupReadLabels={groupReadLabels}
+                starredMessageIds={starredMessageIds}
+                onReply={onReply}
+                onCopy={onCopy}
+                onForward={onForward}
+                onToggleStar={onToggleStar}
+                onEdit={onEdit}
+                onDelete={onDelete}
+                onReport={onReport}
+                onJumpToReply={handleJumpToReply}
+                onRetryPending={onRetryPending}
+                onCancelPending={onCancelPending}
+                onToggleReaction={onToggleReaction}
+              />
             </div>
           );
         })}

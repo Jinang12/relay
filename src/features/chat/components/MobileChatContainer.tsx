@@ -14,11 +14,15 @@ export function MobileChatContainer({
   activeChat,
   mobileView,
   filter,
+  showArchived,
   userId,
   identity,
+  onToggleArchived,
   onFilterChange,
   onSelectConversation,
   onStartNewChat,
+  onOpenCommandPalette,
+  onOpenStarred,
   onBackToList,
   onOpenDetails,
   onRequirePassword,
@@ -32,11 +36,15 @@ export function MobileChatContainer({
   activeChat: ConversationSummary | null;
   mobileView: 'list' | 'thread';
   filter: string;
+  showArchived: boolean;
   userId: string;
   identity: UnlockedIdentity | null;
+  onToggleArchived: () => void;
   onFilterChange: (q: string) => void;
   onSelectConversation: (id: string) => void;
   onStartNewChat: () => void;
+  onOpenCommandPalette: () => void;
+  onOpenStarred: () => void;
   onBackToList: () => void;
   onOpenDetails: () => void;
   onRequirePassword: (onUnlocked?: () => void) => void;
@@ -66,9 +74,13 @@ export function MobileChatContainer({
               activeConversationId={activeChat?.conversationId ?? null}
               isMobileLayout
               filter={filter}
+              showArchived={showArchived}
+              onToggleArchived={onToggleArchived}
               onFilterChange={onFilterChange}
               onSelectConversation={onSelectConversation}
               onStartNewChat={onStartNewChat}
+              onOpenCommandPalette={onOpenCommandPalette}
+              onOpenStarred={onOpenStarred}
             />
           </motion.div>
         )}

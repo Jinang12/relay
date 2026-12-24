@@ -11,6 +11,7 @@ import { useAvatarUrl } from '@/features/profile/hooks/useProfile';
 export interface MessageBubbleProps {
   message: DecryptedMessage;
   isOwn: boolean;
+  isStarred?: boolean;
   groupedWithPrev: boolean;
   senderName: string;
   senderAvatarPath?: string | null;
@@ -25,8 +26,10 @@ export interface MessageBubbleProps {
   onReply: (message: DecryptedMessage) => void;
   onCopy: (message: DecryptedMessage) => void;
   onForward: (message: DecryptedMessage) => void;
+  onToggleStar?: (message: DecryptedMessage) => void;
   onEdit: (message: DecryptedMessage) => void;
   onDelete: (message: DecryptedMessage) => void;
+  onReport?: (message: DecryptedMessage) => void;
   onJumpToReply: (messageId: number) => void;
   onToggleReaction: (messageId: number, emoji: string, remove: boolean) => void;
 }
@@ -34,6 +37,7 @@ export interface MessageBubbleProps {
 export function MessageBubble({
   message,
   isOwn,
+  isStarred,
   groupedWithPrev,
   senderName,
   senderAvatarPath,
@@ -48,8 +52,10 @@ export function MessageBubble({
   onReply,
   onCopy,
   onForward,
+  onToggleStar,
   onEdit,
   onDelete,
+  onReport,
   onJumpToReply,
   onToggleReaction,
 }: MessageBubbleProps) {
@@ -105,6 +111,7 @@ export function MessageBubble({
           message={message}
           isOwn={isOwn}
           isDeleted={isDeleted}
+          isStarred={isStarred}
           senderLabel={showSenderLabel ? senderName : undefined}
           replySenderName={replySenderName}
           myUserId={myUserId}
@@ -152,6 +159,8 @@ export function MessageBubble({
               hasText={Boolean(message.text)}
               canEdit={gestures.canEditMenu}
               canDelete={canDelete}
+              isStarred={Boolean(isStarred)}
+              canReport={!isOwn && Boolean(onReport)}
               onReply={() => {
                 onReply(message);
               }}
@@ -161,11 +170,17 @@ export function MessageBubble({
               onForward={() => {
                 onForward(message);
               }}
+              onToggleStar={() => {
+                onToggleStar?.(message);
+              }}
               onEdit={() => {
                 onEdit(message);
               }}
               onDelete={() => {
                 onDelete(message);
+              }}
+              onReport={() => {
+                onReport?.(message);
               }}
               onReact={(emoji) => {
                 const reacted = message.reactions.some(

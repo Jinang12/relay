@@ -65,6 +65,9 @@ export interface ConversationSummary {
   otherLastReadMessageId: number | null;
   otherLastSeenAt: string | null;
   chatTheme: ChatThemeId;
+  pinnedAt: string | null;
+  mutedUntil: string | null;
+  archivedAt: string | null;
   unreadCount: number;
   lastMessageAt: string | null;
   lastMessageId: number | null;
@@ -131,6 +134,21 @@ export interface PendingMessage {
   stagedAttachment?: StagedAttachmentInput;
   errorMessage?: string;
 }
+
+export function isConversationMuted(mutedUntil: string | null | undefined): boolean {
+  if (!mutedUntil) return false;
+  return new Date(mutedUntil).getTime() > Date.now();
+}
+
+export const reportSchema = z.object({
+  reason: z.enum(['spam', 'harassment', 'csam', 'malware', 'other']),
+  details: z
+    .string()
+    .transform((v) => v.trim())
+    .refine((v) => v.length <= 1000, { error: 'Details must be 1,000 characters or fewer.' }),
+});
+
+export type ReportReason = z.infer<typeof reportSchema>['reason'];
 
 export interface BroadcastChangePayload {
   operation: 'INSERT' | 'UPDATE' | 'DELETE';

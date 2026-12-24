@@ -15,14 +15,18 @@ export function DesktopChatContainer({
   onRetry,
   activeChat,
   filter,
+  showArchived,
   userId,
   identity,
   isDesktop,
   detailsOpenDesktop,
   peerOnline,
+  onToggleArchived,
   onFilterChange,
   onSelectConversation,
   onStartNewChat,
+  onOpenCommandPalette,
+  onOpenStarred,
   onBackToList,
   onOpenDetails,
   onRequirePassword,
@@ -36,14 +40,18 @@ export function DesktopChatContainer({
   onRetry: () => void;
   activeChat: ConversationSummary | null;
   filter: string;
+  showArchived: boolean;
   userId: string;
   identity: UnlockedIdentity | null;
   isDesktop: boolean;
   detailsOpenDesktop: boolean;
   peerOnline: boolean;
+  onToggleArchived: () => void;
   onFilterChange: (q: string) => void;
   onSelectConversation: (id: string) => void;
   onStartNewChat: () => void;
+  onOpenCommandPalette: () => void;
+  onOpenStarred: () => void;
   onBackToList: () => void;
   onOpenDetails: () => void;
   onRequirePassword: (onUnlocked?: () => void) => void;
@@ -62,9 +70,13 @@ export function DesktopChatContainer({
           activeConversationId={activeChat?.conversationId ?? null}
           isMobileLayout={false}
           filter={filter}
+          showArchived={showArchived}
+          onToggleArchived={onToggleArchived}
           onFilterChange={onFilterChange}
           onSelectConversation={onSelectConversation}
           onStartNewChat={onStartNewChat}
+          onOpenCommandPalette={onOpenCommandPalette}
+          onOpenStarred={onOpenStarred}
         />
       </div>
 

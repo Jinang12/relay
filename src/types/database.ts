@@ -2,6 +2,7 @@ import type { Json, PublicEnums } from '@/types/database/shared';
 import type { CoreTables } from '@/types/database/tablesCore';
 import type { MessagingTables } from '@/types/database/tablesMessaging';
 import type { SafetyTables } from '@/types/database/tablesSafety';
+import type { SafetyExtraTables } from '@/types/database/tablesSafetyExtras';
 import type { PublicFunctions, PublicViews } from '@/types/database/viewsAndFunctions';
 
 export type { Json } from '@/types/database/shared';
@@ -12,9 +13,10 @@ type NeverRecord = {
 };
 
 type PublicTables = {
-  [K in keyof (CoreTables & MessagingTables & SafetyTables)]: (CoreTables &
+  [K in keyof (CoreTables & MessagingTables & SafetyTables & SafetyExtraTables)]: (CoreTables &
     MessagingTables &
-    SafetyTables)[K];
+    SafetyTables &
+    SafetyExtraTables)[K];
 };
 
 export type Database = {

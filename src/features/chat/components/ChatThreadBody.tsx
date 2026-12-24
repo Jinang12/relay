@@ -1,8 +1,14 @@
 import { Lock, RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { MessageList } from '@/features/chat/components/MessageList';
+import { ReportDialog } from '@/features/chat/components/ReportDialog';
+import {
+  useStarredMessageIds,
+  useToggleStarMutation,
+} from '@/features/chat/hooks/useConversationPrefs';
 import type {
   DecryptedMessage,
   GroupMemberInfo,
@@ -64,6 +70,11 @@ export function ChatThreadBody({
   onCancelPending,
   onToggleReaction,
 }: ChatThreadBodyProps) {
+  const starredQuery = useStarredMessageIds(myUserId || null);
+  const toggleStar = useToggleStarMutation(myUserId);
+  const [reportTarget, setReportTarget] = useState<DecryptedMessage | null>(null);
+  const starredMessageIds = useMemo(() => new Set(starredQuery.data ?? []), [starredQuery.data]);
+
   if (isLoading) {
     return (
       <div className="flex flex-1 flex-col justify-end gap-3 p-5">
@@ -108,29 +119,51 @@ export function ChatThreadBody({
   }
 
   return (
-    <MessageList
-      conversationId={conversationId}
-      conversationType={conversationType}
-      members={members}
-      messages={messages}
-      pendingMessages={pendingMessages}
-      hasMore={hasMore}
-      loadingMore={loadingMore}
-      isTyping={isTyping}
-      myUserId={myUserId}
-      peerName={peerName}
-      peerAvatarUrl={peerAvatarUrl}
-      peerLastReadMessageId={peerLastReadMessageId}
-      themeColors={themeColors}
-      onLoadMore={onLoadMore}
-      onReply={onReply}
-      onCopy={onCopy}
-      onForward={onForward}
-      onEdit={onEdit}
-      onDelete={onDelete}
-      onRetryPending={onRetryPending}
-      onCancelPending={onCancelPending}
-      onToggleReaction={onToggleReaction}
-    />
+    <>
+      <MessageList
+        conversationId={conversationId}
+        conversationType={conversationType}
+        members={members}
+        messages={messages}
+        pendingMessages={pendingMessages}
+        starredMessageIds={starredMessageIds}
+        hasMore={hasMore}
+        loadingMore={loadingMore}
+        isTyping={isTyping}
+        myUserId={myUserId}
+        peerName={peerName}
+        peerAvatarUrl={peerAvatarUrl}
+        peerLastReadMessageId={peerLastReadMessageId}
+        themeColors={themeColors}
+        onLoadMore={onLoadMore}
+        onReply={onReply}
+        onCopy={onCopy}
+        onForward={onForward}
+        onToggleStar={(msg) => {
+          toggleStar.mutate({
+            messageId: msg.id,
+            star: !starredMessageIds.has(msg.id),
+          });
+        }}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onReport={setReportTarget}
+        onRetryPending={onRetryPending}
+        onCancelPending={onCancelPending}
+        onToggleReaction={onToggleReaction}
+      />
+
+      <ReportDialog
+        open={Boolean(reportTarget)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setReportTarget(null);
+        }}
+        userId={myUserId}
+        targetLabel="this message"
+        reportedUserId={reportTarget?.senderId ?? null}
+        conversationId={conversationId}
+        messageId={reportTarget?.id ?? null}
+      />
+    </>
   );
 }

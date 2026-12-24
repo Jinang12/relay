@@ -1,20 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Check, Lock } from 'lucide-react';
+import { Ban, Flag, Lock } from 'lucide-react';
+import { useState } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { showToast } from '@/components/ui/toastStore';
-import { ContactSecurityCode } from '@/features/chat/components/ContactSecurityCode';
 import { fetchPeerDetailsApi, setBlockUserApi } from '@/features/chat/api/conversationDetailsApi';
+import { ChatThemePicker } from '@/features/chat/components/ChatThemePicker';
+import { ContactSecurityCode } from '@/features/chat/components/ContactSecurityCode';
+import { ReportDialog } from '@/features/chat/components/ReportDialog';
+import { SharedMediaPanel } from '@/features/chat/components/SharedMediaPanel';
 import { useUpdateChatThemeMutation } from '@/features/chat/hooks/useConversations';
 import { formatLastSeenLabel } from '@/features/chat/lib/chatFormatters';
-import {
-  CHAT_THEME_IDS,
-  CHAT_THEMES,
-  type ConversationSummary,
-} from '@/features/chat/types/chatTypes';
+import type { ConversationSummary } from '@/features/chat/types/chatTypes';
 import { useAvatarUrl } from '@/features/profile/hooks/useProfile';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
-import { useThemeStore } from '@/lib/theme';
 
 export interface ContactDetailsContentProps {
   chat: ConversationSummary;
@@ -31,7 +30,7 @@ export function ContactDetailsContent({
   isPeerOnline,
   onRequirePassword,
 }: ContactDetailsContentProps) {
-  const appTheme = useThemeStore((s) => s.theme);
+  const [reportOpen, setReportOpen] = useState(false);
   const queryClient = useQueryClient();
   const avatarUrl = useAvatarUrl(chat.otherAvatarPath);
   const updateThemeMutation = useUpdateChatThemeMutation(myUserId);
@@ -99,35 +98,18 @@ export function ContactDetailsContent({
         )}
       </div>
 
-      <section className="flex flex-col gap-2.5">
-        <div className="text-[13px] leading-[18px] font-semibold text-ink">Chat color</div>
-        <div className="grid grid-cols-6 gap-2" role="radiogroup" aria-label="Chat theme color">
-          {CHAT_THEME_IDS.map((id) => {
-            const palette = CHAT_THEMES[id];
-            const color = appTheme === 'dark' ? palette.darkBg : palette.lightBg;
-            const ink = appTheme === 'dark' ? palette.darkInk : palette.lightInk;
-            const active = chat.chatTheme === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                aria-label={palette.label}
-                style={{ backgroundColor: color, color: ink }}
-                onClick={() => {
-                  updateThemeMutation.mutate({ conversationId: chat.conversationId, theme: id });
-                }}
-                className={`inline-flex h-11 w-full items-center justify-center rounded-full transition-transform active:scale-95 ${
-                  active ? 'ring-2 ring-ink ring-offset-2 ring-offset-surface' : ''
-                }`}
-              >
-                {active && <Check className="h-4 w-4" aria-hidden="true" />}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      <ChatThemePicker
+        selectedTheme={chat.chatTheme}
+        onSelect={(theme) => {
+          updateThemeMutation.mutate({ conversationId: chat.conversationId, theme });
+        }}
+      />
+
+      <SharedMediaPanel
+        conversationId={chat.conversationId}
+        userId={myUserId}
+        identity={myIdentity}
+      />
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center gap-1.5 text-[12px] leading-[16px] text-muted">
@@ -146,17 +128,37 @@ export function ContactDetailsContent({
       </section>
 
       {chat.otherUserId && (
-        <Button
-          variant={isBlocked ? 'secondary' : 'danger'}
-          icon={<Ban className="h-4 w-4" />}
-          loading={blockMutation.isPending}
-          onClick={() => {
-            blockMutation.mutate(!isBlocked);
-          }}
-        >
-          {isBlocked ? 'Unblock contact' : 'Block contact'}
-        </Button>
+        <div className="flex flex-col gap-2 border-t border-line pt-4">
+          <Button
+            variant={isBlocked ? 'secondary' : 'danger'}
+            icon={<Ban className="h-4 w-4" />}
+            loading={blockMutation.isPending}
+            onClick={() => {
+              blockMutation.mutate(!isBlocked);
+            }}
+          >
+            {isBlocked ? 'Unblock contact' : 'Block contact'}
+          </Button>
+          <Button
+            variant="ghost"
+            icon={<Flag className="h-4 w-4" />}
+            onClick={() => {
+              setReportOpen(true);
+            }}
+          >
+            Report contact
+          </Button>
+        </div>
       )}
+
+      <ReportDialog
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+        userId={myUserId}
+        targetLabel={chat.displayName}
+        reportedUserId={chat.otherUserId}
+        conversationId={chat.conversationId}
+      />
     </div>
   );
 }
