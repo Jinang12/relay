@@ -44,14 +44,14 @@
 - **On-device decrypted message search:** Searches cached and recent conversation messages entirely in memory without sending plaintext to the server (`src/features/chat/lib/deviceSearch.ts`).
 - **Pin, mute, archive, star, block & report:** Manages per-member preferences (`src/features/chat/api/conversationPrefsApi.ts`), per-user starred messages (`src/features/chat/components/StarredMessagesDialog.tsx`), user blocking (`src/features/chat/api/conversationDetailsApi.ts`), and abuse reporting (`src/features/chat/components/ReportDialog.tsx`).
 - **In-app notifications, unread tab title & sound:** Displays in-app toasts (`src/components/ui/Toast.tsx`), updates `document.title` (`(N) Relay`) via `src/features/chat/hooks/useUnreadEffects.ts`, and toggles Web Audio notification chimes via `src/features/chat/lib/notificationSound.ts`.
+- **Web Push notifications:** Dispatches VAPID-signed, metadata-only pushes (`New private message`, no plaintext) from `api/push.ts` on `public.messages` inserts via the `push_on_message_insert` webhook, skipping senders, muted chats, and blocked pairs, deleting `404`/`410` endpoints, and requesting permission only after a user click (`src/features/notifications/components/PushNotificationsCard.tsx`, `src/features/notifications/api/pushApi.ts`, `public/sw.js`).
 - **Responsive UI, motion & installable PWA:** Adapts between desktop nav rail + 3-pane layout (`DesktopNavRail.tsx`, `DesktopChatContainer.tsx`), tablet 2-pane + sheet, and mobile 1-screen push + bottom bar (`MobileChatContainer.tsx`), centralizes Motion presets in `src/lib/motion.ts`, and provides offline app-shell caching (`public/manifest.webmanifest`, `public/sw.js`).
 
 ---
 
 ## Known Limitations
 
-- **Web Push notifications not yet wired:** The `public.push_subscriptions` table exists in Postgres (`supabase/migrations/202612230003_secondary_tables_and_indexes.sql`), but there is no `/api/push` serverless endpoint, database webhook trigger, or client Web Push subscription flow yet.
-- **No live production deployment verification:** The Vercel deployment, production environment variables, mobile Lighthouse audit, and multi-account end-to-end tests against a live hosted URL have not been run.
+- **Live sign-up email rate limits & unrun audits:** Live checks on `https://relay-jinangs-projects.vercel.app` verified public page load without Vercel auth, deep-link refresh, onboarding, two-way chat, `/api/push` webhook responses (`200`), and live browser Web Push delivery with zero console/CSP errors after auth. Hosted UI `signUp` hit Supabase Auth's default email rate limit (`429`), so live test accounts were confirmed via admin setup before live sign-in and onboarding; Mobile Lighthouse and a full live security red-team pass have not been run yet.
 - **End-to-end encryption scope limits:** As detailed in [docs/SECURITY.md](SECURITY.md), Relay does not implement per-message forward secrecy (compromise of a room key version exposes messages encrypted under that version), metadata (sender, timestamps, recipients, reactions, storage sizes) is visible to Supabase, and identity keys rely on Trust-On-First-Use unless peers manually compare security codes.
 - **Email/password auth only:** Third-party OAuth sign-in (such as Google) is not implemented.
 - **Recent Playwright E2E regression status:** After the latest UI-only animation refactor and Milestone C `useInboxRealtime` toast changes, UI checks run via `npm run check`; the Playwright E2E suite (`npm run test:e2e:auth`) has not been re-run after those updates.
@@ -67,6 +67,7 @@ flowchart LR
   Browser["Browser SPA (React 19 + Web Crypto + IndexedDB)"]
   SW["Service Worker & Web Manifest (/sw.js)"]
   Vercel["Vercel Static Hosting + Security Headers / CSP"]
+  PushFn["Vercel Node Function (/api/push)"]
   Auth["Supabase Auth"]
   DB["Supabase Postgres (RLS, RPCs, Triggers)"]
   RT["Supabase Realtime (Private Broadcast & Presence)"]
@@ -79,6 +80,8 @@ flowchart LR
   Browser <--> RT
   Browser <--> Storage
   DB -->|"realtime.broadcast_changes"| RT
+  DB -->|"pg_net webhook (x-relay-webhook-secret)"| PushFn
+  PushFn -->|"Web Push (VAPID)"| SW
 ```
 
 ### 2. Entity-Relationship Diagram
