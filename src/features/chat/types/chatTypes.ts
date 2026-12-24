@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AttachmentMeta } from '@/features/chat/lib/messagePayload';
 import type { Database, Json } from '@/types/database';
 
 export type ChatThemeId = 'cobalt' | 'emerald' | 'violet' | 'amber' | 'rose' | 'slate';
@@ -124,6 +125,8 @@ export interface ConversationSummary {
   currentKeyVersion: number;
 }
 
+export type MessageKind = Database['public']['Enums']['message_kind'];
+
 export interface ReplyPreview {
   messageId: number;
   senderId: string;
@@ -131,17 +134,36 @@ export interface ReplyPreview {
   text: string;
 }
 
+export interface EditingTarget {
+  messageId: number;
+  clientId: string;
+  originalText: string;
+}
+
+export interface StagedAttachmentInput {
+  kind: 'image' | 'file' | 'voice';
+  name: string;
+  mimeType: string;
+  bytes: Uint8Array;
+  width?: number;
+  height?: number;
+  durationMs?: number;
+  waveform?: number[];
+}
+
 export interface DecryptedMessage {
   id: number;
   clientId: string;
   conversationId: string;
   senderId: string;
+  kind: MessageKind;
   keyVersion: number;
   replyToId: number | null;
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
   text: string;
+  attachments: AttachmentMeta[];
   decryptStatus: 'ok' | 'locked' | 'unavailable';
   reactions: MessageReactionRow[];
   isLive: boolean;
@@ -151,10 +173,13 @@ export interface PendingMessage {
   clientId: string;
   conversationId: string;
   senderId: string;
+  kind: MessageKind;
   replyToId: number | null;
   text: string;
   createdAt: string;
   status: 'sending' | 'failed';
+  uploadProgress?: number;
+  stagedAttachment?: StagedAttachmentInput;
   errorMessage?: string;
 }
 

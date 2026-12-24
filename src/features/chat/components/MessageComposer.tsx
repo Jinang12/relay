@@ -1,39 +1,57 @@
-import { ArrowUp, Mic, Smile, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import { IconButton } from '@/components/ui/IconButton';
 import { showToast } from '@/components/ui/toastStore';
+import { ComposerBanners } from '@/features/chat/components/ComposerBanners';
+import { ComposerInputRow } from '@/features/chat/components/ComposerInputRow';
 import { EmojiPickerPopover } from '@/features/chat/components/EmojiPickerPopover';
-import { messageInputSchema, type ReplyPreview } from '@/features/chat/types/chatTypes';
+import { VoiceRecorderBar } from '@/features/chat/components/VoiceRecorderBar';
+import { stageSelectedFile, useComposerTyping } from '@/features/chat/hooks/useComposerHelpers';
+import { useVoiceRecorder } from '@/features/chat/hooks/useVoiceRecorder';
+import type {
+  EditingTarget,
+  ReplyPreview,
+  StagedAttachmentInput,
+} from '@/features/chat/types/chatTypes';
 
 export interface MessageComposerProps {
   conversationId: string;
   draft: string;
   replyTo: ReplyPreview | null;
+  editingTarget: EditingTarget | null;
+  stagedAttachment: StagedAttachmentInput | null;
   themeColors: { background: string; ink: string };
   disabled?: boolean;
   onDraftChange: (text: string) => void;
   onClearReply: () => void;
+  onCancelEdit: () => void;
+  onStageAttachment: (attachment: StagedAttachmentInput | null) => void;
   onTypingChange: (typing: boolean) => void;
-  onSend: (text: string) => void;
+  onSend: (text: string, attachment?: StagedAttachmentInput) => void;
+  onSaveEdit: (target: EditingTarget, newText: string) => void;
 }
 
 export function MessageComposer({
   conversationId,
   draft,
   replyTo,
+  editingTarget,
+  stagedAttachment,
   themeColors,
   disabled = false,
   onDraftChange,
   onClearReply,
+  onCancelEdit,
+  onStageAttachment,
   onTypingChange,
   onSend,
+  onSaveEdit,
 }: MessageComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const typingTimeoutRef = useRef<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
-
-  const hasText = draft.trim().length > 0;
+  const recorder = useVoiceRecorder();
+  const { clearTyping, notifyTyping } = useComposerTyping(conversationId, onTypingChange);
+  const canSend = draft.trim().length > 0 || Boolean(stagedAttachment);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -42,35 +60,32 @@ export function MessageComposer({
     el.style.height = `${String(Math.min(el.scrollHeight, 136))}px`;
   }, [draft, conversationId]);
 
-  useEffect(() => {
-    return () => {
-      if (typingTimeoutRef.current) window.clearTimeout(typingTimeoutRef.current);
-    };
-  }, [conversationId]);
-
-  function notifyTyping(nextText: string) {
-    if (typingTimeoutRef.current) window.clearTimeout(typingTimeoutRef.current);
-    if (!nextText.trim()) {
-      onTypingChange(false);
+  function handleSubmit() {
+    const cleanText = draft.trim();
+    if (editingTarget) {
+      if (cleanText) onSaveEdit(editingTarget, cleanText);
       return;
     }
-    onTypingChange(true);
-    typingTimeoutRef.current = window.setTimeout(() => {
-      onTypingChange(false);
-    }, 2500);
-  }
-
-  function submitCurrentDraft() {
-    const parsed = messageInputSchema.safeParse({ body: draft });
-    if (!parsed.success) return;
-    if (typingTimeoutRef.current) window.clearTimeout(typingTimeoutRef.current);
-    onTypingChange(false);
+    if (!cleanText && !stagedAttachment) return;
+    clearTyping();
     setEmojiOpen(false);
-    onSend(parsed.data.body);
+    onSend(cleanText, stagedAttachment ?? undefined);
+    onStageAttachment(null);
   }
 
   return (
     <div className="relative border-t border-line bg-surface px-3 py-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] sm:px-5">
+      <input
+        ref={fileInputRef}
+        type="file"
+        aria-label="Attach file"
+        className="hidden"
+        onChange={(e) => {
+          void stageSelectedFile(e.target.files, onStageAttachment);
+          e.target.value = '';
+        }}
+      />
+
       <AnimatePresence>
         {emojiOpen && (
           <EmojiPickerPopover
@@ -84,104 +99,76 @@ export function MessageComposer({
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {replyTo && (
-          <motion.div
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
-            transition={{ duration: 0.15 }}
-            className="mb-2 flex items-center justify-between gap-2 rounded-[6px] border border-line bg-canvas px-3 py-2"
-          >
-            <div className="min-w-0 border-l-2 border-accent pl-2">
-              <div className="text-[12px] leading-[16px] font-semibold text-ink">
-                Replying to {replyTo.senderName}
-              </div>
-              <div className="truncate text-[13px] leading-[18px] text-muted">{replyTo.text}</div>
-            </div>
-            <IconButton
-              label="Cancel reply"
-              onClick={onClearReply}
-              icon={<X className="h-4 w-4" />}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ComposerBanners
+        editingTarget={editingTarget}
+        replyTo={replyTo}
+        stagedAttachment={stagedAttachment}
+        onCancelEdit={onCancelEdit}
+        onClearReply={onClearReply}
+        onClearAttachment={() => {
+          onStageAttachment(null);
+        }}
+      />
 
-      <div className="flex items-end gap-2">
-        <IconButton
-          label="Choose emoji"
-          onClick={() => {
+      {recorder.isRecording ? (
+        <VoiceRecorderBar
+          elapsedMs={recorder.elapsedMs}
+          liveBars={recorder.liveBars}
+          themeColors={themeColors}
+          onCancel={recorder.cancelRecording}
+          onSend={() => {
+            void recorder
+              .stopRecording()
+              .then((note) => {
+                onSend('', {
+                  kind: 'voice',
+                  name: 'Voice note',
+                  mimeType: note.mimeType,
+                  bytes: note.bytes,
+                  durationMs: note.durationMs,
+                  waveform: note.waveform,
+                });
+              })
+              .catch((err: unknown) => {
+                showToast({
+                  title: err instanceof Error ? err.message : 'Recording failed.',
+                  tone: 'danger',
+                });
+              });
+          }}
+        />
+      ) : (
+        <ComposerInputRow
+          draft={draft}
+          isEditing={Boolean(editingTarget)}
+          canSend={canSend}
+          disabled={disabled}
+          themeColors={themeColors}
+          textareaRef={textareaRef}
+          onOpenFile={() => {
+            fileInputRef.current?.click();
+          }}
+          onToggleEmoji={() => {
             setEmojiOpen((o) => !o);
           }}
-          icon={<Smile className="h-5 w-5" />}
+          onDraftChange={(next) => {
+            onDraftChange(next);
+            notifyTyping(next);
+          }}
+          onPasteFiles={(files) => {
+            void stageSelectedFile(files, onStageAttachment);
+          }}
+          onSubmit={handleSubmit}
+          onStartRecording={() => {
+            void recorder.startRecording().catch((err: unknown) => {
+              showToast({
+                title: err instanceof Error ? err.message : 'Microphone access blocked.',
+                tone: 'danger',
+              });
+            });
+          }}
         />
-
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          aria-label="Message"
-          placeholder="Message..."
-          disabled={disabled}
-          value={draft}
-          onChange={(e) => {
-            onDraftChange(e.target.value);
-            notifyTyping(e.target.value);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              submitCurrentDraft();
-            }
-          }}
-          className="min-h-11 max-h-[136px] flex-1 resize-none rounded-[16px] border border-line bg-canvas px-4 py-2.5 text-[15px] leading-[22px] text-ink placeholder:text-muted focus:border-accent focus:outline-none disabled:opacity-60"
-        />
-
-        <button
-          type="button"
-          aria-label={hasText ? 'Send message' : 'Voice message'}
-          disabled={disabled}
-          style={
-            hasText
-              ? { backgroundColor: themeColors.background, color: themeColors.ink }
-              : undefined
-          }
-          onClick={() => {
-            if (hasText) {
-              submitCurrentDraft();
-              return;
-            }
-            showToast({ title: 'Voice notes are coming soon.', tone: 'neutral' });
-          }}
-          className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50 ${
-            hasText ? '' : 'border border-line bg-surface-subtle text-ink hover:bg-canvas'
-          }`}
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            {hasText ? (
-              <motion.span
-                key="arrow"
-                initial={{ opacity: 0, scale: 0.6, rotate: -25 }}
-                animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                exit={{ opacity: 0, scale: 0.6, rotate: 25 }}
-                transition={{ type: 'spring', stiffness: 480, damping: 26 }}
-              >
-                <ArrowUp className="h-5 w-5" aria-hidden="true" />
-              </motion.span>
-            ) : (
-              <motion.span
-                key="mic"
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.6 }}
-                transition={{ type: 'spring', stiffness: 480, damping: 26 }}
-              >
-                <Mic className="h-5 w-5" aria-hidden="true" />
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </button>
-      </div>
+      )}
     </div>
   );
 }

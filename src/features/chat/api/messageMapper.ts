@@ -1,4 +1,5 @@
 import { decryptMessageWithVersionKey } from '@/features/chat/api/keyCacheApi';
+import { decodeMessageEnvelope, type DecodedEnvelope } from '@/features/chat/lib/messagePayload';
 import type {
   DecryptedMessage,
   MessageReactionRow,
@@ -47,12 +48,14 @@ export async function decryptMessageRows(params: {
           clientId: row.client_id,
           conversationId: row.conversation_id,
           senderId: row.sender_id,
+          kind: row.kind,
           keyVersion: row.key_version,
           replyToId: row.reply_to_id,
           createdAt: row.created_at,
           editedAt: row.edited_at,
           deletedAt: row.deleted_at,
-          text: 'Message removed',
+          text: 'Message deleted',
+          attachments: [],
           decryptStatus: 'ok',
           reactions: params.reactionsByMessageId.get(row.id) ?? [],
           isLive: params.markAsLive,
@@ -70,17 +73,24 @@ export async function decryptMessageRows(params: {
         identity: params.myIdentity,
       });
 
+      const envelope: DecodedEnvelope =
+        decoded.status === 'ok'
+          ? decodeMessageEnvelope(decoded.text)
+          : { text: decoded.text, attachments: [] };
+
       return {
         id: row.id,
         clientId: row.client_id,
         conversationId: row.conversation_id,
         senderId: row.sender_id,
+        kind: row.kind,
         keyVersion: row.key_version,
         replyToId: row.reply_to_id,
         createdAt: row.created_at,
         editedAt: row.edited_at,
         deletedAt: row.deleted_at,
-        text: decoded.text,
+        text: envelope.text,
+        attachments: envelope.attachments,
         decryptStatus: decoded.status,
         reactions: params.reactionsByMessageId.get(row.id) ?? [],
         isLive: params.markAsLive,

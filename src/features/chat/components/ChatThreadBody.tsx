@@ -22,7 +22,12 @@ export interface ChatThreadBodyProps {
   onRefetch: () => void;
   onLoadMore: () => void;
   onReply: (message: DecryptedMessage) => void;
+  onCopy: (message: DecryptedMessage) => void;
+  onForward: (message: DecryptedMessage) => void;
+  onEdit: (message: DecryptedMessage) => void;
+  onDelete: (message: DecryptedMessage) => void;
   onRetryPending: (pending: PendingMessage) => void;
+  onCancelPending: (pending: PendingMessage) => void;
   onToggleReaction: (messageId: number, emoji: string, remove: boolean) => void;
 }
 
@@ -43,7 +48,12 @@ export function ChatThreadBody({
   onRefetch,
   onLoadMore,
   onReply,
+  onCopy,
+  onForward,
+  onEdit,
+  onDelete,
   onRetryPending,
+  onCancelPending,
   onToggleReaction,
 }: ChatThreadBodyProps) {
   if (isLoading) {
@@ -100,7 +110,12 @@ export function ChatThreadBody({
       themeColors={themeColors}
       onLoadMore={onLoadMore}
       onReply={onReply}
+      onCopy={onCopy}
+      onForward={onForward}
+      onEdit={onEdit}
+      onDelete={onDelete}
       onRetryPending={onRetryPending}
+      onCancelPending={onCancelPending}
       onToggleReaction={onToggleReaction}
     />
   );

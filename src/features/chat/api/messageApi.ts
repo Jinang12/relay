@@ -1,6 +1,12 @@
+import { uploadEncryptedAttachmentApi } from '@/features/chat/api/attachmentApi';
 import { cacheConversationVersionKey } from '@/features/chat/api/keyCacheApi';
 import { decryptMessageRows, hydrateReactionsForMessages } from '@/features/chat/api/messageMapper';
-import type { DecryptedMessage, RawMessageRow } from '@/features/chat/types/chatTypes';
+import { type AttachmentMeta, encodeMessageEnvelope } from '@/features/chat/lib/messagePayload';
+import type {
+  DecryptedMessage,
+  RawMessageRow,
+  StagedAttachmentInput,
+} from '@/features/chat/types/chatTypes';
 import { ensureConversationKey } from '@/features/crypto/api/conversationKeyApi';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
 import { encryptMessage } from '@/lib/crypto/messageCrypto';
@@ -83,7 +89,39 @@ export async function sendEncryptedMessageApi(params: {
   plaintext: string;
   clientId: string;
   replyToId: number | null;
+  stagedAttachment?: StagedAttachmentInput;
+  onUploadProgress?: (pct: number) => void;
+  signal?: AbortSignal;
 }): Promise<RawMessageRow> {
+  let attachmentMeta: AttachmentMeta | undefined;
+  let uploadedCipherInfo: { storagePath: string; cipherSizeBytes: number; iv: string } | undefined;
+
+  if (params.stagedAttachment) {
+    const uploaded = await uploadEncryptedAttachmentApi({
+      conversationId: params.conversationId,
+      senderId: params.senderId,
+      clientId: params.clientId,
+      plaintextBytes: params.stagedAttachment.bytes,
+      onProgress: (pct) => {
+        params.onUploadProgress?.(pct);
+      },
+      signal: params.signal,
+    });
+    uploadedCipherInfo = uploaded;
+    attachmentMeta = {
+      storagePath: uploaded.storagePath,
+      name: params.stagedAttachment.name,
+      mimeType: params.stagedAttachment.mimeType,
+      sizeBytes: params.stagedAttachment.bytes.byteLength,
+      fileKeyBase64: uploaded.fileKeyBase64,
+      iv: uploaded.iv,
+      width: params.stagedAttachment.width,
+      height: params.stagedAttachment.height,
+      durationMs: params.stagedAttachment.durationMs,
+      waveform: params.stagedAttachment.waveform,
+    };
+  }
+
   const { keyVersion, key } = await ensureConversationKey({
     conversationId: params.conversationId,
     myUserId: params.senderId,
@@ -97,20 +135,26 @@ export async function sendEncryptedMessageApi(params: {
     key,
   });
 
-  const encrypted = await encryptMessage(key, params.plaintext, {
+  const payloadString = encodeMessageEnvelope({
+    text: params.plaintext,
+    attachments: attachmentMeta ? [attachmentMeta] : undefined,
+  });
+
+  const encrypted = await encryptMessage(key, payloadString, {
     conversationId: params.conversationId,
     senderId: params.senderId,
     clientId: params.clientId,
     keyVersion,
   });
 
+  const kind = params.stagedAttachment?.kind ?? 'text';
   const { data, error } = await supabase
     .from('messages')
     .insert({
       conversation_id: params.conversationId,
       sender_id: params.senderId,
       client_id: params.clientId,
-      kind: 'text',
+      kind,
       ciphertext: encrypted.ciphertext,
       iv: encrypted.iv,
       key_version: keyVersion,
@@ -122,30 +166,19 @@ export async function sendEncryptedMessageApi(params: {
   if (error) {
     throw error;
   }
-  return data;
-}
 
-export async function toggleReactionApi(params: {
-  messageId: number;
-  userId: string;
-  emoji: string;
-  remove: boolean;
-}): Promise<void> {
-  if (params.remove) {
-    const { error } = await supabase
-      .from('message_reactions')
-      .delete()
-      .eq('message_id', params.messageId)
-      .eq('user_id', params.userId)
-      .eq('emoji', params.emoji);
-    if (error) throw error;
-    return;
+  if (uploadedCipherInfo) {
+    const attInsert = await supabase.from('attachments').insert({
+      message_id: data.id,
+      storage_path: uploadedCipherInfo.storagePath,
+      size_bytes: uploadedCipherInfo.cipherSizeBytes,
+      iv: uploadedCipherInfo.iv,
+      mime_type: 'application/octet-stream',
+    });
+    if (attInsert.error) {
+      throw attInsert.error;
+    }
   }
 
-  const { error } = await supabase.from('message_reactions').insert({
-    message_id: params.messageId,
-    user_id: params.userId,
-    emoji: params.emoji,
-  });
-  if (error) throw error;
+  return data;
 }

@@ -5,12 +5,14 @@ import { Sheet } from '@/components/ui/Sheet';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { ContactDetailsContent } from '@/features/chat/components/ContactDetailsContent';
 import { DesktopChatContainer } from '@/features/chat/components/DesktopChatContainer';
+import { ForwardMessageDialog } from '@/features/chat/components/ForwardMessageDialog';
 import { MobileChatContainer } from '@/features/chat/components/MobileChatContainer';
 import { NewChatDialog } from '@/features/chat/components/NewChatDialog';
 import { useChatStore } from '@/features/chat/hooks/useChatStore';
 import { useConversationsList, useLastSeenHeartbeat } from '@/features/chat/hooks/useConversations';
 import { useInboxRealtime } from '@/features/chat/hooks/useInboxRealtime';
 import { useMediaBreakpoints } from '@/features/chat/hooks/useMediaBreakpoints';
+import type { DecryptedMessage } from '@/features/chat/types/chatTypes';
 import { ChatPasswordDialog } from '@/features/crypto/components/ChatPasswordDialog';
 import { useCryptoRuntimeStore } from '@/features/crypto/hooks/useCryptoIdentity';
 import { useOnlineStatus } from '@/lib/online';
@@ -42,6 +44,7 @@ export function ChatShell() {
   } = useChatStore();
 
   const [peerOnline, setPeerOnline] = useState(false);
+  const [forwardMessage, setForwardMessage] = useState<DecryptedMessage | null>(null);
 
   const conversationsQuery = useConversationsList(userId || null, identity);
   const conversations = conversationsQuery.data ?? [];
@@ -106,6 +109,7 @@ export function ChatShell() {
               onOpenDetails={handleToggleDetails}
               onRequirePassword={openPasswordPrompt}
               onPeerOnlineChange={setPeerOnline}
+              onForwardMessage={setForwardMessage}
             />
           ) : (
             <MobileChatContainer
@@ -129,6 +133,7 @@ export function ChatShell() {
               onOpenDetails={handleToggleDetails}
               onRequirePassword={openPasswordPrompt}
               onPeerOnlineChange={setPeerOnline}
+              onForwardMessage={setForwardMessage}
             />
           )}
         </div>
@@ -159,6 +164,19 @@ export function ChatShell() {
         identity={identity}
         onRequirePassword={openPasswordPrompt}
         onCreated={setActiveConversation}
+      />
+
+      <ForwardMessageDialog
+        message={forwardMessage}
+        conversations={conversations}
+        userId={userId}
+        identity={identity}
+        onClose={() => {
+          setForwardMessage(null);
+        }}
+        onForwarded={(targetId) => {
+          setActiveConversation(targetId);
+        }}
       />
 
       <ChatPasswordDialog

@@ -31,7 +31,12 @@ export interface MessageListProps {
   themeColors: { background: string; ink: string };
   onLoadMore: () => void;
   onReply: (message: DecryptedMessage) => void;
+  onCopy: (message: DecryptedMessage) => void;
+  onForward: (message: DecryptedMessage) => void;
+  onEdit: (message: DecryptedMessage) => void;
+  onDelete: (message: DecryptedMessage) => void;
   onRetryPending: (pending: PendingMessage) => void;
+  onCancelPending: (pending: PendingMessage) => void;
   onToggleReaction: (messageId: number, emoji: string, remove: boolean) => void;
 }
 
@@ -49,7 +54,12 @@ export function MessageList({
   themeColors,
   onLoadMore,
   onReply,
+  onCopy,
+  onForward,
+  onEdit,
+  onDelete,
   onRetryPending,
+  onCancelPending,
   onToggleReaction,
 }: MessageListProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -159,6 +169,10 @@ export function MessageList({
                   }
                   myUserId={myUserId}
                   onReply={onReply}
+                  onCopy={onCopy}
+                  onForward={onForward}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
                   onJumpToReply={handleJumpToReply}
                   onToggleReaction={onToggleReaction}
                 />
@@ -167,6 +181,7 @@ export function MessageList({
                   pending={item.pending}
                   themeColors={themeColors}
                   onRetry={onRetryPending}
+                  onCancel={onCancelPending}
                 />
               )}
             </div>

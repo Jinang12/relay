@@ -8,6 +8,7 @@ import {
   updateLastSeenApi,
 } from '@/features/chat/api/conversationApi';
 import { decryptMessageWithVersionKey } from '@/features/chat/api/keyCacheApi';
+import { decodeMessageEnvelope, formatEnvelopePreview } from '@/features/chat/lib/messagePayload';
 import {
   type ChatThemeId,
   type ConversationSummary,
@@ -47,7 +48,12 @@ export function useConversationsList(userId: string | null, identity: UnlockedId
               iv: row.last_message_iv,
               identity,
             });
-            previewText = decoded.text;
+            if (decoded.status === 'ok') {
+              const envelope = decodeMessageEnvelope(decoded.text);
+              previewText = formatEnvelopePreview(envelope, row.last_message_kind ?? 'text');
+            } else {
+              previewText = decoded.text;
+            }
             locked = decoded.status === 'locked';
           }
 

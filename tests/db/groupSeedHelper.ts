@@ -33,6 +33,7 @@ export async function seedGroupWithAttachmentAndReaction(
     .from('attachments')
     .upload(storagePath, encryptedBytes, {
       contentType: 'application/octet-stream',
+      cacheControl: '0',
     });
   if (uploadRes.error) {
     throw new Error(`upload failed: ${uploadRes.error.message}`);

@@ -1,37 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
-import { markReadApi } from '@/features/chat/api/conversationApi';
+import { useState } from 'react';
+import { showToast } from '@/components/ui/toastStore';
 import { ChatThreadBody } from '@/features/chat/components/ChatThreadBody';
 import { ChatThreadHeader } from '@/features/chat/components/ChatThreadHeader';
 import { MessageComposer } from '@/features/chat/components/MessageComposer';
-import { mergeThreadMessages } from '@/features/chat/hooks/threadCacheHelpers';
-import { useChatStore } from '@/features/chat/hooks/useChatStore';
-import { useConversationRealtime } from '@/features/chat/hooks/useConversationRealtime';
-import {
-  useSendMessageMutation,
-  useThreadMessages,
-  useToggleReactionMutation,
-} from '@/features/chat/hooks/useThreadMessages';
+import { useChatThreadController } from '@/features/chat/hooks/useChatThreadController';
+import { prepareFileAttachment } from '@/features/chat/lib/attachmentPrep';
 import {
   type ConversationSummary,
+  type DecryptedMessage,
   getChatThemeColors,
-  isUserRecentlyActive,
-  type PendingMessage,
 } from '@/features/chat/types/chatTypes';
 import { useAvatarUrl } from '@/features/profile/hooks/useProfile';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
-import { useOnlineStatus } from '@/lib/online';
 import { useThemeStore } from '@/lib/theme';
-
-export interface ChatThreadProps {
-  chat: ConversationSummary;
-  myUserId: string;
-  myIdentity: UnlockedIdentity | null;
-  showBackButton: boolean;
-  onBack: () => void;
-  onOpenDetails: () => void;
-  onRequirePassword: (onUnlocked?: () => void) => void;
-  onPeerOnlineChange: (online: boolean) => void;
-}
 
 export function ChatThread({
   chat,
@@ -42,101 +23,69 @@ export function ChatThread({
   onOpenDetails,
   onRequirePassword,
   onPeerOnlineChange,
-}: ChatThreadProps) {
-  const isOnline = useOnlineStatus();
+  onForwardMessage,
+}: {
+  chat: ConversationSummary;
+  myUserId: string;
+  myIdentity: UnlockedIdentity | null;
+  showBackButton: boolean;
+  onBack: () => void;
+  onOpenDetails: () => void;
+  onRequirePassword: (onUnlocked?: () => void) => void;
+  onPeerOnlineChange: (online: boolean) => void;
+  onForwardMessage: (msg: DecryptedMessage) => void;
+}) {
   const appTheme = useThemeStore((s) => s.theme);
   const avatarUrl = useAvatarUrl(chat.otherAvatarPath);
   const themeColors = getChatThemeColors(chat.chatTheme, appTheme);
+  const [draggingFile, setDraggingFile] = useState(false);
 
-  const store = useChatStore();
-  const draft = store.drafts[chat.conversationId] ?? '';
-  const replyTo = store.replyTo[chat.conversationId] ?? null;
-  const pendingMessages = store.pendingByConv[chat.conversationId] ?? [];
-  const { setDraft, clearDraft, setReplyTo } = store;
-
-  const threadQuery = useThreadMessages(chat.conversationId, myUserId, myIdentity);
-  const messages = useMemo(() => mergeThreadMessages(threadQuery.data), [threadQuery.data]);
-  const latestMessageId = messages[messages.length - 1]?.id ?? 0;
-
-  const [livePeerReadId, setLivePeerReadId] = useState<number | null>(null);
-  const effectivePeerReadId =
-    Math.max(livePeerReadId ?? 0, chat.otherLastReadMessageId ?? 0) || null;
-
-  const realtime = useConversationRealtime({
-    conversationId: chat.conversationId,
-    userId: myUserId,
-    identity: myIdentity,
-    latestMessageId,
-    onPeerRead: (peerId, lastReadId) => {
-      if (peerId === chat.otherUserId) {
-        setLivePeerReadId((prev) => Math.max(prev ?? 0, lastReadId));
-      }
-    },
+  const ctrl = useChatThreadController({
+    chat,
+    myUserId,
+    myIdentity,
+    onRequirePassword,
+    onPeerOnlineChange,
   });
 
-  const isPeerOnline =
-    (chat.otherUserId ? realtime.onlineUserIds.includes(chat.otherUserId) : false) ||
-    isUserRecentlyActive(chat.otherLastSeenAt);
-
-  useEffect(() => {
-    onPeerOnlineChange(isPeerOnline);
-  }, [isPeerOnline, onPeerOnlineChange]);
-
-  const isPeerTyping = chat.otherUserId ? realtime.typingUserIds.includes(chat.otherUserId) : false;
-
-  const sendMutation = useSendMessageMutation(chat.conversationId, myUserId, myIdentity);
-  const reactionMutation = useToggleReactionMutation(
-    chat.conversationId,
-    myUserId,
-    Boolean(myIdentity),
-  );
-
-  useEffect(() => {
-    if (!isOnline || messages.length === 0) return;
-    const latestIncoming = [...messages].reverse().find((m) => m.senderId !== myUserId);
-    if (!latestIncoming) return;
-    void markReadApi({ conversationId: chat.conversationId, messageId: latestIncoming.id })
-      .then(() => {
-        realtime.sendReadReceipt(latestIncoming.id);
-      })
-      .catch(() => {});
-  }, [chat.conversationId, isOnline, messages, myUserId, realtime]);
-
-  function handleSend(text: string) {
-    if (!myIdentity) {
-      onRequirePassword(() => {
-        handleSend(text);
-      });
-      return;
-    }
-    const clientId = crypto.randomUUID();
-    const replyId = replyTo?.messageId ?? null;
-    clearDraft(chat.conversationId);
-    setReplyTo(chat.conversationId, null);
-    sendMutation.mutate({ plaintext: text, replyToId: replyId, clientId });
-  }
-
-  function handleRetryPending(pending: PendingMessage) {
-    if (!myIdentity) {
-      onRequirePassword(() => {
-        handleRetryPending(pending);
-      });
-      return;
-    }
-    sendMutation.mutate({
-      plaintext: pending.text,
-      replyToId: pending.replyToId,
-      clientId: pending.clientId,
-    });
-  }
-
   return (
-    <div className="flex h-full min-w-0 flex-1 flex-col bg-surface">
+    <div
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault();
+          setDraggingFile(true);
+        }
+      }}
+      onDragLeave={() => {
+        setDraggingFile(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDraggingFile(false);
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        void prepareFileAttachment(file)
+          .then(ctrl.setStagedAttachment)
+          .catch((err: unknown) => {
+            showToast({
+              title: err instanceof Error ? err.message : 'Unable to attach file.',
+              tone: 'danger',
+            });
+          });
+      }}
+      className="relative flex h-full min-w-0 flex-1 flex-col bg-surface"
+    >
+      {draggingFile && (
+        <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-[12px] border-2 border-dashed border-accent bg-surface/90 text-[15px] font-semibold text-accent">
+          Drop file or photo to send
+        </div>
+      )}
+
       <ChatThreadHeader
         conversationId={chat.conversationId}
         displayName={chat.displayName}
         avatarUrl={avatarUrl.data ?? undefined}
-        isPeerOnline={isPeerOnline}
+        isPeerOnline={ctrl.isPeerOnline}
         otherLastSeenAt={chat.otherLastSeenAt}
         showBackButton={showBackButton}
         isLocked={!myIdentity}
@@ -149,51 +98,75 @@ export function ChatThread({
 
       <ChatThreadBody
         conversationId={chat.conversationId}
-        isLoading={threadQuery.isLoading}
-        isError={threadQuery.isError}
-        messages={messages}
-        pendingMessages={pendingMessages}
-        hasMore={threadQuery.hasNextPage}
-        loadingMore={threadQuery.isFetchingNextPage}
-        isTyping={isPeerTyping}
+        isLoading={ctrl.threadQuery.isLoading}
+        isError={ctrl.threadQuery.isError}
+        messages={ctrl.messages}
+        pendingMessages={ctrl.pendingMessages}
+        hasMore={ctrl.threadQuery.hasNextPage}
+        loadingMore={ctrl.threadQuery.isFetchingNextPage}
+        isTyping={ctrl.isPeerTyping}
         myUserId={myUserId}
         peerName={chat.displayName}
         peerAvatarUrl={avatarUrl.data ?? undefined}
-        peerLastReadMessageId={effectivePeerReadId}
+        peerLastReadMessageId={ctrl.effectivePeerReadId}
         themeColors={themeColors}
         onRefetch={() => {
-          void threadQuery.refetch();
+          void ctrl.threadQuery.refetch();
         }}
         onLoadMore={() => {
-          void threadQuery.fetchNextPage();
+          void ctrl.threadQuery.fetchNextPage();
         }}
         onReply={(msg) => {
-          setReplyTo(chat.conversationId, {
+          ctrl.setReplyTo({
             messageId: msg.id,
             senderId: msg.senderId,
             senderName: msg.senderId === myUserId ? 'You' : chat.displayName,
             text: msg.text,
           });
         }}
-        onRetryPending={handleRetryPending}
-        onToggleReaction={(messageId, emoji, remove) => {
-          reactionMutation.mutate({ messageId, emoji, remove });
+        onCopy={(msg) => {
+          void navigator.clipboard.writeText(msg.text).then(() => {
+            showToast({ title: 'Copied', tone: 'success' });
+          });
         }}
+        onForward={onForwardMessage}
+        onEdit={(msg) => {
+          ctrl.setEditingTarget({
+            messageId: msg.id,
+            clientId: msg.clientId,
+            originalText: msg.text,
+          });
+          ctrl.setDraft(msg.text);
+        }}
+        onDelete={(msg) => {
+          ctrl.handleDelete(msg.id);
+        }}
+        onRetryPending={ctrl.handleRetryPending}
+        onCancelPending={(pending) => {
+          ctrl.removePending(pending.clientId);
+        }}
+        onToggleReaction={ctrl.toggleReaction}
       />
 
       <MessageComposer
         conversationId={chat.conversationId}
-        draft={draft}
-        replyTo={replyTo}
+        draft={ctrl.draft}
+        replyTo={ctrl.replyTo}
+        editingTarget={ctrl.editingTarget}
+        stagedAttachment={ctrl.stagedAttachment}
         themeColors={themeColors}
-        onDraftChange={(text) => {
-          setDraft(chat.conversationId, text);
-        }}
+        onDraftChange={ctrl.setDraft}
         onClearReply={() => {
-          setReplyTo(chat.conversationId, null);
+          ctrl.setReplyTo(null);
         }}
-        onTypingChange={realtime.sendTyping}
-        onSend={handleSend}
+        onCancelEdit={() => {
+          ctrl.setEditingTarget(null);
+          ctrl.clearDraft();
+        }}
+        onStageAttachment={ctrl.setStagedAttachment}
+        onTypingChange={ctrl.sendTyping}
+        onSend={ctrl.handleSend}
+        onSaveEdit={ctrl.handleSaveEdit}
       />
     </div>
   );

@@ -56,6 +56,31 @@ export function handleRealtimeInsertChange(params: {
   }
 }
 
+export function handleRealtimeUpdateChange(params: {
+  payload: BroadcastChangePayload;
+  conversationId: string;
+  userId: string;
+  identity: UnlockedIdentity | null;
+  queryClient: QueryClient;
+}) {
+  const { payload, conversationId, userId, identity, queryClient } = params;
+  const rec = payload.record;
+  if (!rec || typeof rec.ciphertext !== 'string') return;
+  const raw = rec as unknown as RawMessageRow;
+  const isUnlocked = Boolean(identity);
+
+  void decryptMessageRows({
+    rows: [raw],
+    reactionsByMessageId: new Map(),
+    myUserId: userId,
+    myIdentity: identity,
+    markAsLive: false,
+  }).then((decoded) => {
+    appendDecryptedMessagesToCache({ queryClient, conversationId, isUnlocked, incoming: decoded });
+    void queryClient.invalidateQueries({ queryKey: ['conversations', userId] });
+  });
+}
+
 export function handleRealtimeDeleteChange(params: {
   payload: BroadcastChangePayload;
   conversationId: string;

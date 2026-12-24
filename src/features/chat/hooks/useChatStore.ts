@@ -1,6 +1,24 @@
 import { create } from 'zustand';
 import { clearConversationKeyCache } from '@/features/chat/api/keyCacheApi';
-import type { PendingMessage, ReplyPreview } from '@/features/chat/types/chatTypes';
+import type { EditingTarget, PendingMessage, ReplyPreview } from '@/features/chat/types/chatTypes';
+
+const uploadAbortControllers = new Map<string, AbortController>();
+
+export function registerUploadAbort(clientId: string, controller: AbortController): void {
+  uploadAbortControllers.set(clientId, controller);
+}
+
+export function clearUploadAbort(clientId: string): void {
+  uploadAbortControllers.delete(clientId);
+}
+
+export function abortPendingUpload(clientId: string): void {
+  const controller = uploadAbortControllers.get(clientId);
+  if (controller) {
+    controller.abort();
+    uploadAbortControllers.delete(clientId);
+  }
+}
 
 interface ChatUiState {
   activeConversationId: string | null;
@@ -11,6 +29,7 @@ interface ChatUiState {
   searchFilter: string;
   drafts: Record<string, string>;
   replyTo: Record<string, ReplyPreview | null>;
+  editingByConv: Record<string, EditingTarget | null>;
   pendingByConv: Record<string, PendingMessage[]>;
   passwordDialogOpen: boolean;
   pendingUnlockedAction: (() => void) | null;
@@ -23,7 +42,9 @@ interface ChatUiState {
   setDraft: (conversationId: string, text: string) => void;
   clearDraft: (conversationId: string) => void;
   setReplyTo: (conversationId: string, reply: ReplyPreview | null) => void;
+  setEditingTarget: (conversationId: string, target: EditingTarget | null) => void;
   addPendingMessage: (msg: PendingMessage) => void;
+  updatePendingProgress: (conversationId: string, clientId: string, progress: number) => void;
   markPendingFailed: (conversationId: string, clientId: string, errorMessage: string) => void;
   markPendingSending: (conversationId: string, clientId: string) => void;
   removePendingMessage: (conversationId: string, clientId: string) => void;
@@ -42,16 +63,13 @@ export const useChatStore = create<ChatUiState>((set, get) => ({
   searchFilter: '',
   drafts: {},
   replyTo: {},
+  editingByConv: {},
   pendingByConv: {},
   passwordDialogOpen: false,
   pendingUnlockedAction: null,
 
   setActiveConversation: (id) => {
-    set({
-      activeConversationId: id,
-      mobileView: id ? 'thread' : 'list',
-      detailsOpenSheet: false,
-    });
+    set({ activeConversationId: id, mobileView: id ? 'thread' : 'list', detailsOpenSheet: false });
   },
   setMobileView: (view) => {
     set({ mobileView: view });
@@ -81,6 +99,9 @@ export const useChatStore = create<ChatUiState>((set, get) => ({
   setReplyTo: (conversationId, reply) => {
     set((s) => ({ replyTo: { ...s.replyTo, [conversationId]: reply } }));
   },
+  setEditingTarget: (conversationId, target) => {
+    set((s) => ({ editingByConv: { ...s.editingByConv, [conversationId]: target } }));
+  },
   addPendingMessage: (msg) => {
     set((s) => {
       const existing = s.pendingByConv[msg.conversationId] ?? [];
@@ -91,6 +112,16 @@ export const useChatStore = create<ChatUiState>((set, get) => ({
         },
       };
     });
+  },
+  updatePendingProgress: (conversationId, clientId, progress) => {
+    set((s) => ({
+      pendingByConv: {
+        ...s.pendingByConv,
+        [conversationId]: (s.pendingByConv[conversationId] ?? []).map((p) =>
+          p.clientId === clientId ? { ...p, uploadProgress: progress } : p,
+        ),
+      },
+    }));
   },
   markPendingFailed: (conversationId, clientId, errorMessage) => {
     set((s) => ({
@@ -107,12 +138,15 @@ export const useChatStore = create<ChatUiState>((set, get) => ({
       pendingByConv: {
         ...s.pendingByConv,
         [conversationId]: (s.pendingByConv[conversationId] ?? []).map((p) =>
-          p.clientId === clientId ? { ...p, status: 'sending', errorMessage: undefined } : p,
+          p.clientId === clientId
+            ? { ...p, status: 'sending', uploadProgress: 0, errorMessage: undefined }
+            : p,
         ),
       },
     }));
   },
   removePendingMessage: (conversationId, clientId) => {
+    abortPendingUpload(clientId);
     set((s) => ({
       pendingByConv: {
         ...s.pendingByConv,
@@ -137,6 +171,8 @@ export const useChatStore = create<ChatUiState>((set, get) => ({
     if (fn) fn();
   },
   resetChatSession: () => {
+    for (const controller of uploadAbortControllers.values()) controller.abort();
+    uploadAbortControllers.clear();
     clearConversationKeyCache();
     set({
       activeConversationId: null,
@@ -147,6 +183,7 @@ export const useChatStore = create<ChatUiState>((set, get) => ({
       searchFilter: '',
       drafts: {},
       replyTo: {},
+      editingByConv: {},
       pendingByConv: {},
       passwordDialogOpen: false,
       pendingUnlockedAction: null,

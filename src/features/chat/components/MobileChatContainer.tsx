@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Link } from 'react-router';
 import { ChatSidebar } from '@/features/chat/components/ChatSidebar';
 import { ChatThread } from '@/features/chat/components/ChatThread';
-import type { ConversationSummary } from '@/features/chat/types/chatTypes';
+import type { ConversationSummary, DecryptedMessage } from '@/features/chat/types/chatTypes';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
 
 export function MobileChatContainer({
@@ -23,6 +23,7 @@ export function MobileChatContainer({
   onOpenDetails,
   onRequirePassword,
   onPeerOnlineChange,
+  onForwardMessage,
 }: {
   conversations: ConversationSummary[];
   isLoading: boolean;
@@ -40,6 +41,7 @@ export function MobileChatContainer({
   onOpenDetails: () => void;
   onRequirePassword: (onUnlocked?: () => void) => void;
   onPeerOnlineChange: (online: boolean) => void;
+  onForwardMessage: (msg: DecryptedMessage) => void;
 }) {
   const showMobileList = mobileView === 'list' || !activeChat;
   const showMobileThread = mobileView === 'thread' && Boolean(activeChat);
@@ -90,6 +92,7 @@ export function MobileChatContainer({
               onOpenDetails={onOpenDetails}
               onRequirePassword={onRequirePassword}
               onPeerOnlineChange={onPeerOnlineChange}
+              onForwardMessage={onForwardMessage}
             />
           </motion.div>
         )}

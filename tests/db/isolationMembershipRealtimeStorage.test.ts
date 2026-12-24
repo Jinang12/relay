@@ -163,8 +163,18 @@ describe('outsider and removed member isolation across tables, storage, and real
         })
       ).error,
     ).not.toBeNull();
+    const postRemovePath = `${convId}/${alice.id}/${crypto.randomUUID()}.bin`;
+    uploadedPaths.push(postRemovePath);
+    const postRemoveUpload = await alice.client.storage
+      .from('attachments')
+      .upload(postRemovePath, pngBytes, { contentType: 'application/octet-stream' });
+    expect(postRemoveUpload.error).toBeNull();
+
     expect(
-      (await bob.client.storage.from('attachments').download(storagePath)).error,
+      (await bob.client.storage.from('attachments').createSignedUrl(storagePath, 60)).error,
+    ).not.toBeNull();
+    expect(
+      (await bob.client.storage.from('attachments').download(postRemovePath)).error,
     ).not.toBeNull();
     expect(
       (

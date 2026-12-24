@@ -8,16 +8,18 @@ import {
   fetchMessagesPageApi,
   MESSAGE_PAGE_SIZE,
   sendEncryptedMessageApi,
-  toggleReactionApi,
 } from '@/features/chat/api/messageApi';
 import { decryptMessageRows } from '@/features/chat/api/messageMapper';
 import {
   appendDecryptedMessagesToCache,
-  applyReactionChangeToCache,
   type MessagePageResult,
 } from '@/features/chat/hooks/threadCacheHelpers';
-import { useChatStore } from '@/features/chat/hooks/useChatStore';
-import type { RawMessageRow } from '@/features/chat/types/chatTypes';
+import {
+  clearUploadAbort,
+  registerUploadAbort,
+  useChatStore,
+} from '@/features/chat/hooks/useChatStore';
+import type { RawMessageRow, StagedAttachmentInput } from '@/features/chat/types/chatTypes';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
 
 export function useThreadMessages(
@@ -63,10 +65,13 @@ export function useSendMessageMutation(
   identity: UnlockedIdentity | null,
 ) {
   const queryClient = useQueryClient();
-  const addPending = useChatStore((s) => s.addPendingMessage);
-  const markPendingFailed = useChatStore((s) => s.markPendingFailed);
-  const markPendingSending = useChatStore((s) => s.markPendingSending);
-  const removePending = useChatStore((s) => s.removePendingMessage);
+  const {
+    addPendingMessage,
+    updatePendingProgress,
+    markPendingFailed,
+    markPendingSending,
+    removePendingMessage,
+  } = useChatStore();
 
   return useMutation({
     networkMode: 'always',
@@ -74,6 +79,7 @@ export function useSendMessageMutation(
       plaintext: string;
       replyToId: number | null;
       clientId: string;
+      stagedAttachment?: StagedAttachmentInput;
     }) => {
       if (!navigator.onLine) {
         throw new Error('Offline. Tap Retry when connected.');
@@ -81,14 +87,25 @@ export function useSendMessageMutation(
       if (!identity) {
         throw new Error('Enter your chat password to send.');
       }
-      return sendEncryptedMessageApi({
-        conversationId,
-        senderId: userId,
-        myIdentity: identity,
-        plaintext: input.plaintext,
-        clientId: input.clientId,
-        replyToId: input.replyToId,
-      });
+      const controller = new AbortController();
+      registerUploadAbort(input.clientId, controller);
+      try {
+        return await sendEncryptedMessageApi({
+          conversationId,
+          senderId: userId,
+          myIdentity: identity,
+          plaintext: input.plaintext,
+          clientId: input.clientId,
+          replyToId: input.replyToId,
+          stagedAttachment: input.stagedAttachment,
+          onUploadProgress: (pct) => {
+            updatePendingProgress(conversationId, input.clientId, pct);
+          },
+          signal: controller.signal,
+        });
+      } finally {
+        clearUploadAbort(input.clientId);
+      }
     },
     onMutate: (input) => {
       const existing = useChatStore
@@ -98,14 +115,17 @@ export function useSendMessageMutation(
         markPendingSending(conversationId, input.clientId);
         return;
       }
-      addPending({
+      addPendingMessage({
         clientId: input.clientId,
         conversationId,
         senderId: userId,
+        kind: input.stagedAttachment?.kind ?? 'text',
         replyToId: input.replyToId,
         text: input.plaintext,
         createdAt: new Date().toISOString(),
         status: 'sending',
+        uploadProgress: input.stagedAttachment ? 0 : undefined,
+        stagedAttachment: input.stagedAttachment,
       });
     },
     onSuccess: async (row: RawMessageRow, input) => {
@@ -116,7 +136,7 @@ export function useSendMessageMutation(
         myIdentity: identity,
         markAsLive: true,
       });
-      removePending(conversationId, input.clientId);
+      removePendingMessage(conversationId, input.clientId);
       appendDecryptedMessagesToCache({
         queryClient,
         conversationId,
@@ -126,41 +146,12 @@ export function useSendMessageMutation(
       void queryClient.invalidateQueries({ queryKey: ['conversations', userId] });
     },
     onError: (err: unknown, input) => {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        removePendingMessage(conversationId, input.clientId);
+        return;
+      }
       const message = err instanceof Error && err.message ? err.message : 'Message failed to send.';
       markPendingFailed(conversationId, input.clientId, message);
-    },
-  });
-}
-
-export function useToggleReactionMutation(
-  conversationId: string,
-  userId: string,
-  isUnlocked: boolean,
-) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (input: { messageId: number; emoji: string; remove: boolean }) =>
-      toggleReactionApi({
-        messageId: input.messageId,
-        userId,
-        emoji: input.emoji,
-        remove: input.remove,
-      }),
-    onMutate: async (input) => {
-      await queryClient.cancelQueries({ queryKey: ['messages', conversationId, isUnlocked] });
-      applyReactionChangeToCache({
-        queryClient,
-        conversationId,
-        isUnlocked,
-        messageId: input.messageId,
-        userId,
-        emoji: input.emoji,
-        mode: input.remove ? 'remove' : 'add',
-      });
-    },
-    onError: () => {
-      void queryClient.invalidateQueries({ queryKey: ['messages', conversationId, isUnlocked] });
     },
   });
 }

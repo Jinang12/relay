@@ -5,6 +5,7 @@ import { fetchMessagesAfterIdApi } from '@/features/chat/api/messageApi';
 import {
   handleRealtimeDeleteChange,
   handleRealtimeInsertChange,
+  handleRealtimeUpdateChange,
 } from '@/features/chat/hooks/realtimePayloadMapper';
 import { appendDecryptedMessagesToCache } from '@/features/chat/hooks/threadCacheHelpers';
 import type { BroadcastChangePayload } from '@/features/chat/types/chatTypes';
@@ -130,6 +131,15 @@ export function useConversationRealtime(params: {
           onPeerMessageReceived: clearTypingFor,
         });
       })
+      .on('broadcast', { event: 'UPDATE' }, (msg) => {
+        handleRealtimeUpdateChange({
+          payload: msg.payload as BroadcastChangePayload,
+          conversationId,
+          userId,
+          identity: identityRef.current,
+          queryClient,
+        });
+      })
       .on('broadcast', { event: 'DELETE' }, (msg) => {
         handleRealtimeDeleteChange({
           payload: msg.payload as BroadcastChangePayload,
@@ -161,25 +171,13 @@ export function useConversationRealtime(params: {
     };
   }, [conversationId, isUnlocked, queryClient, runCatchUp, userId]);
 
-  const sendTyping = useCallback(
-    (isTyping: boolean) => {
+  const emitEvent = useCallback(
+    (event: string, payload: Record<string, unknown>) => {
       if (!userId || !channelRef.current) return;
       void channelRef.current.send({
         type: 'broadcast',
-        event: 'typing',
-        payload: { user_id: userId, is_typing: isTyping },
-      });
-    },
-    [userId],
-  );
-
-  const sendReadReceipt = useCallback(
-    (messageId: number) => {
-      if (!userId || !channelRef.current) return;
-      void channelRef.current.send({
-        type: 'broadcast',
-        event: 'read_receipt',
-        payload: { user_id: userId, last_read_message_id: messageId },
+        event,
+        payload: { user_id: userId, ...payload },
       });
     },
     [userId],
@@ -188,8 +186,12 @@ export function useConversationRealtime(params: {
   return {
     onlineUserIds: onlineState.convId === conversationId ? onlineState.ids : [],
     typingUserIds: typingState.convId === conversationId ? typingState.ids : [],
-    sendTyping,
-    sendReadReceipt,
+    sendTyping: (isTyping: boolean) => {
+      emitEvent('typing', { is_typing: isTyping });
+    },
+    sendReadReceipt: (messageId: number) => {
+      emitEvent('read_receipt', { last_read_message_id: messageId });
+    },
     runCatchUp,
   };
 }

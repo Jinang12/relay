@@ -4,7 +4,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ChatSidebar } from '@/features/chat/components/ChatSidebar';
 import { ChatThread } from '@/features/chat/components/ChatThread';
 import { ContactDetailsContent } from '@/features/chat/components/ContactDetailsContent';
-import type { ConversationSummary } from '@/features/chat/types/chatTypes';
+import type { ConversationSummary, DecryptedMessage } from '@/features/chat/types/chatTypes';
 import type { UnlockedIdentity } from '@/lib/crypto/identity';
 
 export function DesktopChatContainer({
@@ -26,6 +26,7 @@ export function DesktopChatContainer({
   onOpenDetails,
   onRequirePassword,
   onPeerOnlineChange,
+  onForwardMessage,
 }: {
   conversations: ConversationSummary[];
   isLoading: boolean;
@@ -45,6 +46,7 @@ export function DesktopChatContainer({
   onOpenDetails: () => void;
   onRequirePassword: (onUnlocked?: () => void) => void;
   onPeerOnlineChange: (online: boolean) => void;
+  onForwardMessage: (msg: DecryptedMessage) => void;
 }) {
   return (
     <>
@@ -74,6 +76,7 @@ export function DesktopChatContainer({
           onOpenDetails={onOpenDetails}
           onRequirePassword={onRequirePassword}
           onPeerOnlineChange={onPeerOnlineChange}
+          onForwardMessage={onForwardMessage}
         />
       ) : (
         <main className="flex flex-1 items-center justify-center bg-canvas p-6">

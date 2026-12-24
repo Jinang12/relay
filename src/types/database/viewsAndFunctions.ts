@@ -48,6 +48,10 @@ export type PublicFunctions = {
     };
     Returns: string;
   };
+  delete_message_for_everyone: {
+    Args: { p_message_id: number };
+    Returns: string[];
+  };
   get_or_create_direct: {
     Args: {
       p_my_iv?: string;
